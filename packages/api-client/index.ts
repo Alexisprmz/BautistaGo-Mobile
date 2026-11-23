@@ -1,8 +1,22 @@
-export const DEFAULT_API_HOST =
-  typeof window !== "undefined" && window.location && window.location.hostname
-    ? `http://${window.location.hostname}:3000`
-    : "http://localhost:3000";
-export const API_URL = `${DEFAULT_API_HOST}/api`;
+const getApiUrl = () => {
+  if (typeof process !== "undefined" && process.env) {
+    if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
+    if (process.env.NEXT_PUBLIC_API_URL && process.env.NEXT_PUBLIC_API_URL !== "/api") {
+      return process.env.NEXT_PUBLIC_API_URL;
+    }
+    if (process.env.BACKEND_API_URL) return `${process.env.BACKEND_API_URL}/api`;
+  }
+  if (typeof window !== "undefined" && window.location?.hostname) {
+    const host = window.location.hostname;
+    if (host === "localhost" || host === "127.0.0.1") {
+      return `http://${host}:3000/api`;
+    }
+  }
+  return "https://bautistago-backend.onrender.com/api";
+};
+
+export const API_URL = getApiUrl();
+export const DEFAULT_API_HOST = API_URL.replace(/\/api\/?$/, "");
 
 // ─── Tipos de dominio ────────────────────────────────────────────────
 

@@ -98,12 +98,6 @@ export function ProfileScreen({ onNavigate, onNotificationsPress }: ProfileScree
     }
   };
 
-  const handleQuickDemo = () => {
-    setEmail("cliente.demo@bautistago.mx");
-    setPassword("BautistaGo2026!");
-    handleLogin("cliente.demo@bautistago.mx", "BautistaGo2026!");
-  };
-
   const handleLogout = async () => {
     const tokens = authStorage.getTokens();
     if (tokens?.refreshToken) {
@@ -432,35 +426,6 @@ export function ProfileScreen({ onNavigate, onNotificationsPress }: ProfileScree
                     <Icons.ArrowRight size={16} color="#FFF" />
                   </>
                 )}
-              </TouchableOpacity>
-            </View>
-
-            {/* Caja de Acceso Rápido Demo (1-Click) */}
-            <View style={styles.demoBox}>
-              <View style={styles.demoBoxHeader}>
-                <Icons.Shield size={16} color={Colors.gold} />
-                <Text style={styles.demoBoxTitle}>Credenciales de Prueba del Backend</Text>
-              </View>
-              <Text style={styles.demoBoxDesc}>
-                Cuenta de cliente pre-configurada en PostgreSQL:
-              </Text>
-              <View style={styles.demoCredentialsRow}>
-                <Text style={styles.demoCredentialText}>
-                  👤 <Text style={{ fontWeight: "700" }}>cliente.demo@bautistago.mx</Text>
-                </Text>
-                <Text style={styles.demoCredentialText}>
-                  🔑 <Text style={{ fontWeight: "700" }}>BautistaGo2026!</Text>
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                style={styles.quickLoginBtn}
-                onPress={handleQuickDemo}
-                activeOpacity={0.8}
-                disabled={loading}
-              >
-                <Icons.CheckCircle size={16} color={Colors.gold} />
-                <Text style={styles.quickLoginBtnText}>Autollenar e Iniciar Sesión Rápido</Text>
               </TouchableOpacity>
             </View>
           </View>

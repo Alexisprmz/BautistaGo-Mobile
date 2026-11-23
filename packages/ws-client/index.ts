@@ -1,7 +1,18 @@
-export const WS_URL =
-  typeof window !== "undefined" && window.location && window.location.hostname
-    ? `http://${window.location.hostname}:3000`
-    : "http://localhost:3000";
+const getWsUrl = () => {
+  if (typeof process !== "undefined" && process.env) {
+    if (process.env.EXPO_PUBLIC_WS_URL) return process.env.EXPO_PUBLIC_WS_URL;
+    if (process.env.NEXT_PUBLIC_WS_URL) return process.env.NEXT_PUBLIC_WS_URL;
+  }
+  if (typeof window !== "undefined" && window.location?.hostname) {
+    const host = window.location.hostname;
+    if (host === "localhost" || host === "127.0.0.1") {
+      return `http://${host}:3000`;
+    }
+  }
+  return "https://bautistago-backend.onrender.com";
+};
+
+export const WS_URL = getWsUrl();
 
 export const WS_CLIENT_EVENTS = {
   ORDER_SUBSCRIBE: "order:subscribe",
