@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Image } from "react-native";
 import { Colors } from "@bautistago/ui";
 import { Icons } from "./Icons";
+import { useNotifications } from "../store/notifications";
 
 interface HeaderProps {
   address?: string;
@@ -15,6 +16,8 @@ export function Header({
   onNotificationsPress,
   onProfilePress,
 }: HeaderProps) {
+  const { unreadCount } = useNotifications();
+
   return (
     <View style={styles.container}>
       <View style={styles.left}>
@@ -32,6 +35,13 @@ export function Header({
       <View style={styles.right}>
         <TouchableOpacity style={styles.iconButton} onPress={onNotificationsPress} activeOpacity={0.7}>
           <Icons.Bell size={20} color={Colors.text} />
+          {unreadCount > 0 && (
+            <View style={styles.notificationBadge}>
+              <Text style={styles.notificationBadgeText}>
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.avatarButton} onPress={onProfilePress} activeOpacity={0.7}>

@@ -33,10 +33,38 @@ export function ProfileScreen({ onNavigate, onNotificationsPress }: ProfileScree
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    name?: string;
+    phone?: string;
+    email?: string;
+    password?: string;
+  }>({});
 
   useEffect(() => {
     return authStorage.subscribeUser(setUser);
   }, []);
+
+  const handleNameChange = (val: string) => {
+    setName(val);
+    if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+  };
+
+  const handlePhoneChange = (val: string) => {
+    // Solo permitir dígitos numéricos y máximo 10
+    const digitsOnly = val.replace(/\D/g, "").slice(0, 10);
+    setPhone(digitsOnly);
+    if (fieldErrors.phone) setFieldErrors((prev) => ({ ...prev, phone: undefined }));
+  };
+
+  const handleEmailChange = (val: string) => {
+    setEmail(val);
+    if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+  };
+
+  const handlePasswordChange = (val: string) => {
+    setPassword(val);
+    if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+  };
 
   const handleLogin = async (loginEmail = email, loginPass = password) => {
     setLoading(true);
@@ -60,28 +88,60 @@ export function ProfileScreen({ onNavigate, onNotificationsPress }: ProfileScree
   };
 
   const handleRegister = async () => {
-    if (!name.trim()) {
-      setErrorMessage("Por favor ingresa tu nombre completo.");
-      return;
+    const errors: { name?: string; phone?: string; email?: string; password?: string } = {};
+    const trimmedName = name.trim();
+    const cleanPhone = phone.replace(/\D/g, "");
+    const trimmedEmail = email.trim().toLowerCase();
+
+    // 1. Validación de Nombre
+    if (!trimmedName) {
+      errors.name = "Por favor ingresa tu nombre completo.";
+    } else if (trimmedName.length < 3) {
+      errors.name = "El nombre debe tener al menos 3 caracteres.";
+    } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]+$/.test(trimmedName)) {
+      errors.name = "El nombre solo puede contener letras y espacios.";
     }
-    if (!email.trim() || !email.includes("@")) {
-      setErrorMessage("Por favor ingresa un correo electrónico válido.");
-      return;
+
+    // 2. Validación de Teléfono (10 dígitos en México)
+    if (!cleanPhone) {
+      errors.phone = "El teléfono es obligatorio para contactarte al entregar tus carnitas.";
+    } else if (cleanPhone.length !== 10) {
+      errors.phone = `El teléfono debe tener exactamente 10 dígitos (llevas ${cleanPhone.length}).`;
     }
-    if (password.length < 6) {
-      setErrorMessage("La contraseña debe tener al menos 6 caracteres.");
+
+    // 3. Validación de Correo electrónico
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    if (!trimmedEmail) {
+      errors.email = "Por favor ingresa tu correo electrónico.";
+    } else if (!emailRegex.test(trimmedEmail)) {
+      errors.email = "Ingresa un correo electrónico válido (ej. cliente@bautistago.mx).";
+    }
+
+    // 4. Validación de Contraseña
+    if (!password) {
+      errors.password = "Por favor ingresa una contraseña.";
+    } else if (password.length < 6) {
+      errors.password = "La contraseña debe tener al menos 6 caracteres.";
+    } else if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+      errors.password = "La contraseña debe contener al menos una letra y un número.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setErrorMessage("Por favor corrige los campos marcados en rojo.");
       return;
     }
 
+    setFieldErrors({});
     setLoading(true);
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
       const res = await api.auth.register({
-        name: name.trim(),
-        email: email.trim(),
+        name: trimmedName,
+        email: trimmedEmail,
         password,
-        phone: phone.trim() || undefined,
+        phone: cleanPhone,
       });
       authStorage.setSession(res.user, {
         accessToken: res.accessToken,
@@ -346,35 +406,38 @@ export function ProfileScreen({ onNavigate, onNotificationsPress }: ProfileScree
               {authMode === "register" && (
                 <>
                   <Text style={styles.inputLabel}>Nombre completo</Text>
-                  <View style={styles.inputWrapper}>
-                    <Icons.User size={18} color={Colors.textMuted} />
+                  <View style={[styles.inputWrapper, fieldErrors.name && styles.inputWrapperError]}>
+                    <Icons.User size={18} color={fieldErrors.name ? Colors.primary : Colors.textMuted} />
                     <TextInput
                       style={styles.textInput}
                       placeholder="Ej. Juan Pérez"
                       placeholderTextColor={Colors.textMuted}
                       value={name}
-                      onChangeText={setName}
+                      onChangeText={handleNameChange}
                     />
                   </View>
+                  {fieldErrors.name && <Text style={styles.fieldErrorText}>{fieldErrors.name}</Text>}
 
-                  <Text style={styles.inputLabel}>Teléfono móvil</Text>
-                  <View style={styles.inputWrapper}>
-                    <Icons.Phone size={18} color={Colors.textMuted} />
+                  <Text style={styles.inputLabel}>Teléfono móvil (10 dígitos)</Text>
+                  <View style={[styles.inputWrapper, fieldErrors.phone && styles.inputWrapperError]}>
+                    <Icons.Phone size={18} color={fieldErrors.phone ? Colors.primary : Colors.textMuted} />
                     <TextInput
                       style={styles.textInput}
-                      placeholder="Ej. 415-123-4567"
+                      placeholder="Ej. 4151234567"
                       placeholderTextColor={Colors.textMuted}
                       keyboardType="phone-pad"
+                      maxLength={10}
                       value={phone}
-                      onChangeText={setPhone}
+                      onChangeText={handlePhoneChange}
                     />
                   </View>
+                  {fieldErrors.phone && <Text style={styles.fieldErrorText}>{fieldErrors.phone}</Text>}
                 </>
               )}
 
               <Text style={styles.inputLabel}>Correo electrónico</Text>
-              <View style={styles.inputWrapper}>
-                <Icons.Mail size={18} color={Colors.textMuted} />
+              <View style={[styles.inputWrapper, fieldErrors.email && styles.inputWrapperError]}>
+                <Icons.Mail size={18} color={fieldErrors.email ? Colors.primary : Colors.textMuted} />
                 <TextInput
                   style={styles.textInput}
                   placeholder="cliente@bautistago.mx"
@@ -382,20 +445,23 @@ export function ProfileScreen({ onNavigate, onNotificationsPress }: ProfileScree
                   keyboardType="email-address"
                   autoCapitalize="none"
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={handleEmailChange}
                 />
               </View>
+              {fieldErrors.email && <Text style={styles.fieldErrorText}>{fieldErrors.email}</Text>}
 
-              <Text style={styles.inputLabel}>Contraseña</Text>
-              <View style={styles.inputWrapper}>
-                <Icons.Lock size={18} color={Colors.textMuted} />
+              <Text style={styles.inputLabel}>
+                {authMode === "register" ? "Contraseña (letras y números, mín. 6)" : "Contraseña"}
+              </Text>
+              <View style={[styles.inputWrapper, fieldErrors.password && styles.inputWrapperError]}>
+                <Icons.Lock size={18} color={fieldErrors.password ? Colors.primary : Colors.textMuted} />
                 <TextInput
                   style={styles.textInput}
                   placeholder="••••••••"
                   placeholderTextColor={Colors.textMuted}
                   secureTextEntry={!showPassword}
                   value={password}
-                  onChangeText={setPassword}
+                  onChangeText={handlePasswordChange}
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword(!showPassword)}
@@ -408,6 +474,7 @@ export function ProfileScreen({ onNavigate, onNotificationsPress }: ProfileScree
                   )}
                 </TouchableOpacity>
               </View>
+              {fieldErrors.password && <Text style={styles.fieldErrorText}>{fieldErrors.password}</Text>}
 
               {/* Botón Principal */}
               <TouchableOpacity
@@ -749,6 +816,18 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     paddingHorizontal: 12,
     paddingVertical: Platform.OS === "web" ? 10 : 8,
+  },
+  inputWrapperError: {
+    borderColor: Colors.primary,
+    backgroundColor: "rgba(200, 29, 37, 0.04)",
+  },
+  fieldErrorText: {
+    fontSize: 11,
+    color: Colors.primary,
+    fontWeight: "700",
+    marginTop: 4,
+    marginLeft: 4,
+    marginBottom: 4,
   },
   textInput: {
     flex: 1,

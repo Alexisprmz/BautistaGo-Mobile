@@ -17,6 +17,12 @@ export const authStorage = {
     currentTokens = tokens;
     userListeners.forEach((l) => l(user));
     tokenListeners.forEach((l) => l(tokens));
+    if (socketInstance) {
+      socketInstance.disconnect();
+      if (tokens?.accessToken) {
+        socketInstance.connect();
+      }
+    }
   },
   subscribeTokens: (l: (t: AuthTokens | null) => void) => {
     tokenListeners.add(l);

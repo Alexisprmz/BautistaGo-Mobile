@@ -41,7 +41,7 @@ export function MenuScreen({ onSelectProduct, onNavigate, onNotificationsPress }
   useEffect(() => {
     let alive = true;
     api.products
-      .list(false)
+      .list(true)
       .then((data) => {
         if (alive) {
           setProducts(data);
@@ -56,6 +56,17 @@ export function MenuScreen({ onSelectProduct, onNavigate, onNotificationsPress }
       alive = false;
     };
   }, []);
+
+  // Verificar si hay existencia de carnitas base en el cazo
+  const hasBaseCarnitas = products.some((p) => {
+    const n = p.name.toLowerCase();
+    const isBase =
+      n.includes("carnitas") &&
+      !n.includes("taco") &&
+      !n.includes("torta") &&
+      !n.includes("gordita");
+    return isBase && p.isAvailable !== false;
+  });
 
   const filteredProducts = products.filter((p) => {
     const nameLower = p.name.toLowerCase();
@@ -151,9 +162,22 @@ export function MenuScreen({ onSelectProduct, onNavigate, onNotificationsPress }
           <View style={styles.sectionAccent} />
           <View>
             <Text style={styles.sectionTitle}>Selección del Cazo</Text>
-            <Text style={styles.sectionSubtitle}>Precios netos con guarnición y tortillas</Text>
+            <Text style={styles.sectionSubtitle}>Precios netos con guarnición y salsas</Text>
           </View>
         </View>
+
+        {/* Banner de Desabasto si se acabaron las carnitas en el cazo */}
+        {!loading && !hasBaseCarnitas && (
+          <View style={styles.carnitasExhaustedBanner}>
+            <Text style={{ fontSize: 24 }}>🍲</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.carnitasExhaustedTitle}>Cazo de Carnitas Agotado</Text>
+              <Text style={styles.carnitasExhaustedSub}>
+                Por el momento no hay carnitas disponibles. Tacos, tortas, gorditas y pedidos por kilo se reactivarán en cuanto salga la próxima tanda del cazo.
+              </Text>
+            </View>
+          </View>
+        )}
 
         {loading ? (
           <View style={styles.loadingContainer}>
@@ -167,65 +191,112 @@ export function MenuScreen({ onSelectProduct, onNavigate, onNotificationsPress }
         ) : (
           <View style={styles.productsList}>
             {filteredProducts.map((product) => {
+              const nameLower = product.name.toLowerCase();
               const isWeight = product.pricingType === "BY_WEIGHT_KG" || product.pricingType === "BY_WEIGHT_G";
+              const isTaco = nameLower.includes("taco");
+              const isTorta = nameLower.includes("torta");
+              const isGordita = nameLower.includes("gordita");
+              const isChicharron = nameLower.includes("chicharrón") || nameLower.includes("chicharron");
+              const isCarnitasDerived = nameLower.includes("carnitas") || isTaco || isTorta || isGordita;
+
+              // Regla: si se acabaron las carnitas, no vender tacos, gorditas, tortas ni carnitas
+              const isOutOfStock = product.isAvailable === false || (!hasBaseCarnitas && isCarnitasDerived);
+
               let priceDisplay = `$${product.price}`;
               if (product.pricingType === "BY_WEIGHT_KG") {
                 priceDisplay = `$${product.price} / kg`;
               } else if (product.pricingType === "BY_WEIGHT_G") {
                 priceDisplay = `$${(Number(product.price) * 1000).toFixed(0)} / kg ($${product.price}/g)`;
-              } else if (product.name.toLowerCase().includes("taco")) {
+              } else if (isTaco) {
                 priceDisplay = `$${product.price} / taco`;
-              } else if (product.name.toLowerCase().includes("torta")) {
+              } else if (isTorta) {
                 priceDisplay = `$${product.price} / torta`;
-              } else if (product.name.toLowerCase().includes("gordita")) {
+              } else if (isGordita) {
                 priceDisplay = `$${product.price} / gordita`;
               } else {
                 priceDisplay = `$${product.price} / pza`;
               }
 
+              // Mensaje de complementos según tipo de producto (no tortillas en tacos/tortas/gorditas)
+              let includeText = "✓ Incluye tortillas hechas a mano y salsas";
+              if (isTaco) {
+                includeText = "✓ Incluye salsas, limones, cebolla y cilantro";
+              } else if (isTorta) {
+                includeText = "✓ En telera con aguacate, frijoles y salsas";
+              } else if (isGordita) {
+                includeText = "✓ Al comal con salsas y guarnición";
+              } else if (isChicharron) {
+                includeText = "✓ Incluye salsas tatemadas y limones";
+              }
+
               return (
-                <View key={product.id} style={styles.productCard}>
+                <View
+                  key={product.id}
+                  style={[styles.productCard, isOutOfStock && styles.productCardDisabled]}
+                >
                   <View style={styles.cardHeaderRow}>
                     <View style={styles.badgeRow}>
-                      <View style={styles.badgePopular}>
-                        <Icons.Star size={10} color={Colors.gold} />
-                        <Text style={styles.badgePopularText}>Más pedido</Text>
-                      </View>
-                      <View style={styles.badgeFresh}>
-                        <Text style={styles.badgeFreshText}>● RECIÉN DORADO</Text>
-                      </View>
+                      {isOutOfStock ? (
+                        <View style={styles.badgeOutOfStock}>
+                          <Icons.Alert size={10} color="#FFF" />
+                          <Text style={styles.badgeOutOfStockText}>AGOTADO · SIN CARNITAS</Text>
+                        </View>
+                      ) : (
+                        <>
+                          <View style={styles.badgePopular}>
+                            <Icons.Star size={10} color={Colors.gold} />
+                            <Text style={styles.badgePopularText}>Más pedido</Text>
+                          </View>
+                          <View style={styles.badgeFresh}>
+                            <Text style={styles.badgeFreshText}>● RECIÉN DORADO</Text>
+                          </View>
+                        </>
+                      )}
                     </View>
                   </View>
 
                   <View style={styles.cardBody}>
                     <View style={styles.cardInfo}>
-                      <Text style={styles.productName}>{product.name}</Text>
+                      <Text style={[styles.productName, isOutOfStock && styles.productNameDisabled]}>
+                        {product.name}
+                      </Text>
                       <Text style={styles.productDescription} numberOfLines={2}>
                         {product.description}
                       </Text>
 
-                      <Text style={styles.productPrice}>{priceDisplay}</Text>
-                      <Text style={styles.productInclude}>✓ Incluye tortillas hechas a mano y salsas</Text>
+                      <Text style={[styles.productPrice, isOutOfStock && styles.productPriceDisabled]}>
+                        {priceDisplay}
+                      </Text>
+                      <Text style={styles.productInclude}>{includeText}</Text>
                     </View>
 
                     <View style={styles.cardVisual}>
-                      <View style={styles.productImagePlaceholder}>
+                      <View style={[styles.productImagePlaceholder, isOutOfStock && { opacity: 0.5 }]}>
                         <Text style={styles.productImageEmoji}>
-                          {product.name.toLowerCase().includes("taco")
-                            ? "🌮"
-                            : product.name.toLowerCase().includes("chicharrón")
-                            ? "🥓"
-                            : "🍲"}
+                          {isTaco ? "🌮" : isChicharron ? "🥓" : isTorta ? "🥪" : "🍲"}
                         </Text>
                       </View>
 
                       <TouchableOpacity
-                        style={[styles.actionButton, isWeight ? styles.actionButtonBlue : styles.actionButtonRed]}
-                        onPress={() => onSelectProduct(product)}
+                        style={[
+                          styles.actionButton,
+                          isOutOfStock
+                            ? styles.actionButtonDisabled
+                            : isWeight
+                            ? styles.actionButtonBlue
+                            : styles.actionButtonRed,
+                        ]}
+                        onPress={() => !isOutOfStock && onSelectProduct(product)}
+                        disabled={isOutOfStock}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.actionButtonText}>
-                          {isWeight ? "+ Elegir peso" : "+ Agregar"}
+                        <Text
+                          style={[
+                            styles.actionButtonText,
+                            isOutOfStock && styles.actionButtonTextDisabled,
+                          ]}
+                        >
+                          {isOutOfStock ? "Agotado" : isWeight ? "+ Elegir peso" : "+ Agregar"}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -499,6 +570,60 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "800",
     color: Colors.emerald,
+  },
+  carnitasExhaustedBanner: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    backgroundColor: "rgba(200, 29, 37, 0.08)",
+    borderWidth: 1.5,
+    borderColor: "rgba(200, 29, 37, 0.3)",
+    borderRadius: 14,
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  carnitasExhaustedTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: Colors.primary,
+    marginBottom: 2,
+  },
+  carnitasExhaustedSub: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    lineHeight: 15,
+  },
+  badgeOutOfStock: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  badgeOutOfStockText: {
+    fontSize: 9,
+    fontWeight: "900",
+    color: "#FFF",
+    letterSpacing: 0.3,
+  },
+  productCardDisabled: {
+    opacity: 0.65,
+    backgroundColor: "#F8FAFC",
+  },
+  productNameDisabled: {
+    color: Colors.textMuted,
+  },
+  productPriceDisabled: {
+    color: Colors.textMuted,
+  },
+  actionButtonDisabled: {
+    backgroundColor: Colors.border,
+  },
+  actionButtonTextDisabled: {
+    color: Colors.textMuted,
   },
   cardBody: {
     flexDirection: "row",

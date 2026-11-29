@@ -17,6 +17,7 @@ interface ProductDetailModalProps {
   product: Product;
   onClose: () => void;
   onAdded: () => void;
+  isCarnitasExhausted?: boolean;
 }
 
 const PRESET_WEIGHTS = [
@@ -28,31 +29,45 @@ const PRESET_WEIGHTS = [
   { label: "2 kg", grams: 2000 },
 ];
 
-const COMPLEMENTS = [
-  { id: "tortillas", title: "Tortillas de comal calientitas", desc: "Medio kilo de maíz nixtamalizado" },
-  { id: "limones", title: "Limones colima con jugo", desc: "6 piezas rebanadas" },
-  { id: "salsa_verde", title: "Salsa Verde de Aguacate (Cremosa)", desc: "Poco picante, con cilantro" },
-  { id: "salsa_roja", title: "Salsa Roja Tatemada (Molcajete)", desc: "Picosa tradicional al comal" },
-  { id: "cebolla_cilantro", title: "Cebolla y Cilantro picados", desc: "Frescura para tus tacos" },
+const ALL_COMPLEMENTS = [
+  { id: "tortillas", emoji: "🫓", title: "Tortillas de comal calientitas", desc: "Medio kilo de maíz nixtamalizado" },
+  { id: "limones", emoji: "🍋", title: "Limones colima con jugo", desc: "6 piezas rebanadas" },
+  { id: "salsa_verde", emoji: "🥑", title: "Salsa Verde de Aguacate (Cremosa)", desc: "Poco picante, con cilantro" },
+  { id: "salsa_roja", emoji: "🌶️", title: "Salsa Roja Tatemada (Molcajete)", desc: "Picosa tradicional al comal" },
+  { id: "cebolla_cilantro", emoji: "🧅", title: "Cebolla y Cilantro picados", desc: "Frescura para tus carnitas" },
 ];
 
-export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailModalProps) {
+export function ProductDetailModal({ product, onClose, onAdded, isCarnitasExhausted }: ProductDetailModalProps) {
   const { addItem } = useCart();
+  const nameLower = product.name.toLowerCase();
   const isWeight = product.pricingType === "BY_WEIGHT_KG" || product.pricingType === "BY_WEIGHT_G";
-  const isTaco = product.name.toLowerCase().includes("taco");
+  const isTaco = nameLower.includes("taco");
+  const isTorta = nameLower.includes("torta");
+  const isGordita = nameLower.includes("gordita");
+  const isCarnitasProduct = nameLower.includes("carnitas");
+
+  // Regla: si no hay carnitas, no se venden tacos, gorditas, tortas ni kilos de carnitas
+  const isOutOfStock =
+    product.isAvailable === false || (isCarnitasExhausted && isCarnitasProduct);
+
+  // Regla: si es gordita, taco o torta, NO permitir tortillas como complemento
+  const isSinglePortion = isTaco || isTorta || isGordita;
+
+  const availableComplements = ALL_COMPLEMENTS.filter((c) => {
+    if (isSinglePortion && c.id === "tortillas") return false;
+    return true;
+  });
 
   const [orderMode, setOrderMode] = useState<"weight" | "tacos">(isWeight ? "weight" : "tacos");
   const [selectedGrams, setSelectedGrams] = useState(500);
   const [tacoPieces, setTacoPieces] = useState(isTaco ? 3 : 1);
   const [cuerito, setCuerito] = useState<"con_cuerito" | "sin_cuerito">("con_cuerito");
   const [coccion, setCoccion] = useState<"jugosa" | "bien_doradita">("jugosa");
-  const [selectedComplements, setSelectedComplements] = useState<string[]>([
-    "tortillas",
-    "limones",
-    "salsa_verde",
-    "salsa_roja",
-    "cebolla_cilantro",
-  ]);
+  const [selectedComplements, setSelectedComplements] = useState<string[]>(
+    isSinglePortion
+      ? ["limones", "salsa_verde", "salsa_roja", "cebolla_cilantro"]
+      : ["tortillas", "limones", "salsa_verde", "salsa_roja", "cebolla_cilantro"]
+  );
   const [notes, setNotes] = useState("");
 
   // Cálculo del precio exacto
@@ -64,6 +79,7 @@ export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailM
     : Number((basePrice * tacoPieces).toFixed(2));
 
   const toggleComplement = (id: string) => {
+    if (isSinglePortion && id === "tortillas") return; // Bloqueo: no tortillas en taco, torta ni gordita
     if (selectedComplements.includes(id)) {
       setSelectedComplements(selectedComplements.filter((c) => c !== id));
     } else {
@@ -72,6 +88,8 @@ export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailM
   };
 
   const handleAddToCart = () => {
+    if (isOutOfStock) return; // Bloquear si no hay carnitas / stock
+
     const qty = isWeight
       ? (product.pricingType === "BY_WEIGHT_KG" ? selectedGrams / 1000 : selectedGrams)
       : tacoPieces;
@@ -83,6 +101,11 @@ export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailM
       .filter(Boolean)
       .join(" · ");
 
+    // Asegurar que nunca viaje 'tortillas' para tacos/tortas/gorditas
+    const sanitizedComplements = isSinglePortion
+      ? selectedComplements.filter((c) => c !== "tortillas")
+      : selectedComplements;
+
     addItem({
       product,
       quantity: qty,
@@ -92,7 +115,7 @@ export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailM
       customization: {
         proportion: cuerito,
         cooking: coccion,
-        complements: selectedComplements,
+        complements: sanitizedComplements,
         notes: finalNotes,
       },
     });
@@ -341,7 +364,7 @@ export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailM
           </View>
 
           <View style={styles.complementsList}>
-            {COMPLEMENTS.map((item) => {
+            {availableComplements.map((item) => {
               const isChecked = selectedComplements.includes(item.id);
               return (
                 <TouchableOpacity
@@ -351,7 +374,7 @@ export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailM
                   activeOpacity={0.7}
                 >
                   <View style={styles.complementLeft}>
-                    <Text style={{ fontSize: 18 }}>🥑</Text>
+                    <Text style={{ fontSize: 18 }}>{item.emoji}</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.complementTitle}>{item.title}</Text>
                       <Text style={styles.complementDesc}>{item.desc}</Text>
@@ -371,7 +394,7 @@ export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailM
           <Text style={styles.sectionHeading}>Notas para el taquero / cocina</Text>
           <TextInput
             style={styles.notesInput}
-            placeholder="Ej. Por favor las tortillas bien calientes, maciza más doradita y salsa roja extra..."
+            placeholder="Ej. Por favor bien calientito, maciza doradita y salsa roja extra..."
             placeholderTextColor={Colors.textMuted}
             multiline
             numberOfLines={3}
@@ -383,6 +406,15 @@ export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailM
           </Text>
         </View>
 
+        {isOutOfStock && (
+          <View style={styles.outOfStockAlert}>
+            <Icons.Alert size={18} color={Colors.primary} />
+            <Text style={styles.outOfStockAlertText}>
+              Este producto no se puede ordenar actualmente porque se han agotado las carnitas en el cazo.
+            </Text>
+          </View>
+        )}
+
         <View style={{ height: 110 }} />
       </ScrollView>
 
@@ -390,17 +422,39 @@ export function ProductDetailModal({ product, onClose, onAdded }: ProductDetailM
       <View style={styles.stickyFooter}>
         <View style={styles.subtotalColumn}>
           <Text style={styles.subtotalLabel}>SUBTOTAL ESTIMADO</Text>
-          <Text style={styles.subtotalValue}>{formatMoney(calculatedPrice)}</Text>
+          <Text style={[styles.subtotalValue, isOutOfStock && { color: Colors.textMuted }]}>
+            {formatMoney(calculatedPrice)}
+          </Text>
           <Text style={styles.subtotalUnits}>
-            {isWeight ? `${selectedGrams}g seleccionados` : `${tacoPieces} piezas`}
+            {isOutOfStock
+              ? "Agotado en cazo"
+              : isWeight
+              ? `${selectedGrams}g seleccionados`
+              : `${tacoPieces} piezas`}
           </Text>
         </View>
 
-        <TouchableOpacity style={styles.submitButton} onPress={handleAddToCart} activeOpacity={0.85}>
-          <Icons.Bag size={18} color="#FFF" />
-          <Text style={styles.submitButtonText}>
-            Agregar {isWeight ? `${selectedGrams}g` : `${tacoPieces} pz`} • {formatMoney(calculatedPrice)}
-          </Text>
+        <TouchableOpacity
+          style={[
+            styles.submitButton,
+            isOutOfStock && { backgroundColor: Colors.border, shadowOpacity: 0 },
+          ]}
+          onPress={handleAddToCart}
+          disabled={isOutOfStock}
+          activeOpacity={0.85}
+        >
+          {isOutOfStock ? (
+            <Text style={[styles.submitButtonText, { color: Colors.textMuted }]}>
+              Agotado (Sin Carnitas)
+            </Text>
+          ) : (
+            <>
+              <Icons.Bag size={18} color="#FFF" />
+              <Text style={styles.submitButtonText}>
+                Agregar {isWeight ? `${selectedGrams}g` : `${tacoPieces} pz`} • {formatMoney(calculatedPrice)}
+              </Text>
+            </>
+          )}
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -885,5 +939,23 @@ const styles = StyleSheet.create({
     color: "#FFF",
     fontWeight: "900",
     fontSize: 13,
+  },
+  outOfStockAlert: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "rgba(200, 29, 37, 0.08)",
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(200, 29, 37, 0.25)",
+    marginHorizontal: 16,
+    marginTop: 10,
+  },
+  outOfStockAlertText: {
+    flex: 1,
+    fontSize: 12,
+    color: Colors.primary,
+    fontWeight: "700",
   },
 });

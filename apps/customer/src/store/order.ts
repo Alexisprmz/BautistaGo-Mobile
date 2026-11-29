@@ -25,6 +25,13 @@ function initGlobalSocket() {
   socketInitialized = true;
   const socket = getSocket();
 
+  socket.on("connect", () => {
+    const current = orderStore.getActiveOrder();
+    if (current) {
+      socket.emit(WS_CLIENT_EVENTS.ORDER_SUBSCRIBE, current.id);
+    }
+  });
+
   socket.on(WS_SERVER_EVENTS.ORDER_STATUS_CHANGED, (payload: OrderStatusChangedPayload) => {
     const current = orderStore.getActiveOrder();
     if (current && current.id === payload.orderId) {

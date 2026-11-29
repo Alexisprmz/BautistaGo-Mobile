@@ -172,6 +172,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: "100%",
     maxWidth: 440,
+    position: "relative",
     backgroundColor: Colors.card,
     ...(Platform.OS === "web"
       ? {

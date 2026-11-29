@@ -90,6 +90,9 @@ export const Icons = {
   CheckCircle: ({ size = 18, color = "#059669" }: BaseIconProps) => (
     <GoogleIcon name="check_circle" size={size} color={color} fill />
   ),
+  Alert: ({ size = 18, color = "#C81D25" }: BaseIconProps) => (
+    <GoogleIcon name="warning" size={size} color={color} fill />
+  ),
   Trash: ({ size = 18, color = "#94A3B8" }: BaseIconProps) => (
     <GoogleIcon name="delete" size={size} color={color} />
   ),

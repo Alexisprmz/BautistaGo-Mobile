@@ -14,6 +14,7 @@ import { Colors, formatMoney } from "@bautistago/ui";
 import { Icons } from "../components/Icons";
 import { useCart } from "../store/cart";
 import { orderStore } from "../store/order";
+import { notificationStore } from "../store/notifications";
 import { api, authStorage } from "../services/api";
 import type { ScreenName } from "../types";
 
@@ -90,6 +91,11 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
 
       const createdOrder = await api.orders.create(orderPayload);
       orderStore.setActiveOrder(createdOrder);
+      notificationStore.pushStatusChange(
+        "PENDING_KITCHEN",
+        createdOrder.id,
+        createdOrder.orderNumber
+      );
       clear();
       onOrderPlaced();
     } catch (err: any) {
