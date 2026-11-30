@@ -11,7 +11,7 @@ import {
 import { Colors, formatMoney } from "@bautistago/ui";
 import { Icons } from "../components/Icons";
 import { Header } from "../components/Header";
-import { RouteMap } from "../components/RouteMap";
+import { RouteMap, BAUTISTAGO_ORIGIN } from "../components/RouteMap";
 import { useActiveOrder, orderStore } from "../store/order";
 import { api, authStorage } from "../services/api";
 import type { OrderStatus } from "@bautistago/api-client";
@@ -170,13 +170,14 @@ export function TrackingScreen({ onNavigate, onNotificationsPress }: TrackingScr
           </View>
         </View>
 
-        {/* Mapa Geográfico Real y Seguimiento de Ruta */}
+        {/* Mapa Estilo Apple Maps (iOS) y Simulación de Entrega */}
         <RouteMap
-          originLat={20.91436}
-          originLng={-100.74523}
-          destLat={order.deliveryLat ?? 20.92380}
-          destLng={order.deliveryLng ?? -100.75120}
-          destAddress={order.deliveryAddress || "Calle Los Laureles #234"}
+          originLat={BAUTISTAGO_ORIGIN.lat}
+          originLng={BAUTISTAGO_ORIGIN.lng}
+          originAddress={BAUTISTAGO_ORIGIN.address}
+          destLat={order.deliveryLat ?? 20.91450}
+          destLng={order.deliveryLng ?? -100.74520}
+          destAddress={order.deliveryAddress || "Calle Los Laureles #234, Centro, San Miguel de Allende"}
           driverLat={driverLocation?.latitude}
           driverLng={driverLocation?.longitude}
           driverSpeed={driverLocation?.speed}

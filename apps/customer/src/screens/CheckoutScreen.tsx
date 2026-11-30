@@ -26,7 +26,9 @@ interface CheckoutScreenProps {
 
 export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutScreenProps) {
   const { items, subtotal, deliveryFee, total, updateQuantity, removeItem, clear } = useCart();
-  const [address, setAddress] = useState("Calle Los Laureles #234, Col. Del Valle, Benito Juárez");
+  const [address, setAddress] = useState(
+    "Calle Los Laureles #234, Centro, 37700 San Miguel de Allende, Gto."
+  );
   const [instructions, setInstructions] = useState(
     "Timbre blanco al lado de la reja negra. Si no responde, por favor llamar."
   );
@@ -76,8 +78,8 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
       const orderPayload = {
         orderType: "DELIVERY" as const,
         deliveryAddress: address,
-        deliveryLat: 20.91436,
-        deliveryLng: -100.74523,
+        deliveryLat: 20.91450,
+        deliveryLng: -100.74520,
         deliveryFee: deliveryFee,
         notes: instructions?.trim() || undefined,
         items: items.map((it) => ({
