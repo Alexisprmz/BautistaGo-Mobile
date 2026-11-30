@@ -1,16 +1,16 @@
 const getApiUrl = () => {
-  if (typeof process !== "undefined" && process.env) {
-    if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
-    if (process.env.NEXT_PUBLIC_API_URL && process.env.NEXT_PUBLIC_API_URL !== "/api") {
-      return process.env.NEXT_PUBLIC_API_URL;
-    }
-    if (process.env.BACKEND_API_URL) return `${process.env.BACKEND_API_URL}/api`;
-  }
   if (typeof window !== "undefined" && window.location?.hostname) {
     const host = window.location.hostname;
     if (host === "localhost" || host === "127.0.0.1") {
       return `http://${host}:3000/api`;
     }
+    // En producción web (Vercel), usar el proxy interno /api para evitar bloqueos de CORS
+    return "/api";
+  }
+  if (typeof process !== "undefined" && process.env) {
+    if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
+    if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
+    if (process.env.BACKEND_API_URL) return `${process.env.BACKEND_API_URL}/api`;
   }
   return "https://bautistago-backend.onrender.com/api";
 };
