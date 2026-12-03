@@ -11,7 +11,7 @@ import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { BottomNav } from "./src/components/BottomNav";
 import { NotificationToast } from "./src/components/NotificationToast";
 import { NotificationsModal } from "./src/components/NotificationsModal";
-import { authStorage } from "./src/services/api";
+import { api, authStorage } from "./src/services/api";
 import { orderStore } from "./src/store/order";
 import type { ScreenName } from "./src/types";
 import type { Product, AuthUser } from "@bautistago/api-client";
@@ -24,10 +24,24 @@ export default function App() {
 
   useEffect(() => {
     orderStore.initGlobalSocket();
+    if (authStorage.getTokens()) {
+      // Refresca el perfil y renueva el accessToken silenciosamente si expiró tras recargar
+      api.auth
+        .me()
+        .then((freshUser) => {
+          const tokens = authStorage.getTokens();
+          if (tokens && freshUser) {
+            authStorage.setSession(freshUser, tokens);
+          }
+        })
+        .catch(() => {
+          // Si hay fallo de red temporal, conservamos la sesión almacenada; si es 401 expirado, onSessionExpired la limpia
+        });
+    }
     return authStorage.subscribeUser((newUser) => {
       setUser(newUser);
       if (newUser) {
-        setCurrentScreen("menu");
+        setCurrentScreen((prev) => (prev === "profile" ? "menu" : prev));
       }
     });
   }, []);

@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Colors, formatMoney, formatWeight } from "@bautistago/ui";
 import { Icons } from "../components/Icons";
+import { ProductImage } from "../components/ProductImage";
 import { useCart } from "../store/cart";
 import type { Product } from "@bautistago/api-client";
 
@@ -139,6 +140,13 @@ export function ProductDetailModal({ product, onClose, onAdded, isCarnitasExhaus
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Hero Visual Card */}
         <View style={styles.heroVisual}>
+          <ProductImage
+            imageUrl={product.imageUrl}
+            fallbackEmoji={isTaco ? "🌮" : isTorta ? "🥪" : isGordita ? "🫓" : "🍲🥓"}
+            imageStyle={styles.heroImage}
+            emojiStyle={styles.heroEmojiLarge}
+          />
+
           <View style={styles.heroTagsRow}>
             <View style={styles.heroTagFresh}>
               <Icons.Fire size={12} color="#FFF" />
@@ -149,8 +157,6 @@ export function ProductDetailModal({ product, onClose, onAdded, isCarnitasExhaus
               <Text style={styles.heroTagRatingText}>4.9 (328)</Text>
             </View>
           </View>
-
-          <Text style={styles.heroEmojiLarge}>🍲🥓</Text>
 
           <View style={styles.heroActiveTag}>
             <Icons.Pot size={14} color="#FFF" />
@@ -512,6 +518,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
+    overflow: "hidden",
+  },
+  heroImage: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: "100%",
+    height: "100%",
   },
   heroTagsRow: {
     position: "absolute",
@@ -520,6 +536,7 @@ const styles = StyleSheet.create({
     right: 14,
     flexDirection: "row",
     justifyContent: "space-between",
+    zIndex: 2,
   },
   heroTagFresh: {
     flexDirection: "row",
@@ -562,6 +579,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 20,
+    zIndex: 2,
   },
   heroActiveTagText: {
     color: "#FFF",

@@ -2,8 +2,49 @@ import { createApiClient, type AuthTokens, type AuthUser } from "@bautistago/api
 import { io, type Socket } from "socket.io-client";
 import { WS_URL } from "@bautistago/ws-client";
 
-let currentTokens: AuthTokens | null = null;
-let currentUser: AuthUser | null = null;
+const AUTH_STORAGE_KEY = "bautistago-customer-auth";
+
+interface PersistedSession {
+  user: AuthUser;
+  tokens: AuthTokens;
+}
+
+function readStoredSession(): PersistedSession | null {
+  try {
+    if (typeof window === "undefined" || typeof window.localStorage === "undefined") {
+      return null;
+    }
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedSession>;
+    if (parsed?.user?.id && parsed?.tokens?.accessToken && parsed?.tokens?.refreshToken) {
+      return { user: parsed.user, tokens: parsed.tokens };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSession(user: AuthUser | null, tokens: AuthTokens | null): void {
+  try {
+    if (typeof window === "undefined" || typeof window.localStorage === "undefined") {
+      return;
+    }
+    if (user && tokens) {
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user, tokens }));
+    } else {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    }
+  } catch {
+    // Ignorar errores de almacenamiento (modo privado o cuota excedida)
+  }
+}
+
+const initialSession = readStoredSession();
+
+let currentTokens: AuthTokens | null = initialSession?.tokens ?? null;
+let currentUser: AuthUser | null = initialSession?.user ?? null;
 let socketInstance: Socket | null = null;
 
 const tokenListeners = new Set<(tokens: AuthTokens | null) => void>();
@@ -15,6 +56,7 @@ export const authStorage = {
   setSession: (user: AuthUser | null, tokens: AuthTokens | null) => {
     currentUser = user;
     currentTokens = tokens;
+    writeStoredSession(user, tokens);
     userListeners.forEach((l) => l(user));
     tokenListeners.forEach((l) => l(tokens));
     if (socketInstance) {
@@ -42,6 +84,7 @@ export const api = createApiClient({
   getTokens: () => currentTokens,
   setTokens: (t) => {
     currentTokens = t;
+    writeStoredSession(currentUser, t);
     tokenListeners.forEach((l) => l(t));
   },
   onSessionExpired: () => {

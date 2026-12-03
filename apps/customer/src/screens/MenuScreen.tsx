@@ -12,6 +12,7 @@ import {
 import { Colors, formatMoney } from "@bautistago/ui";
 import { Icons } from "../components/Icons";
 import { Header } from "../components/Header";
+import { ProductImage } from "../components/ProductImage";
 import { useCart } from "../store/cart";
 import { api } from "../services/api";
 import type { Product } from "@bautistago/api-client";
@@ -272,9 +273,12 @@ export function MenuScreen({ onSelectProduct, onNavigate, onNotificationsPress }
 
                     <View style={styles.cardVisual}>
                       <View style={[styles.productImagePlaceholder, isOutOfStock && { opacity: 0.5 }]}>
-                        <Text style={styles.productImageEmoji}>
-                          {isTaco ? "🌮" : isChicharron ? "🥓" : isTorta ? "🥪" : "🍲"}
-                        </Text>
+                        <ProductImage
+                          imageUrl={product.imageUrl}
+                          fallbackEmoji={isTaco ? "🌮" : isChicharron ? "🥓" : isTorta ? "🥪" : "🍲"}
+                          imageStyle={styles.productImage}
+                          emojiStyle={styles.productImageEmoji}
+                        />
                       </View>
 
                       <TouchableOpacity
@@ -669,6 +673,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: Colors.border,
+    overflow: "hidden",
+  },
+  productImage: {
+    width: "100%",
+    height: "100%",
   },
   productImageEmoji: {
     fontSize: 36,
