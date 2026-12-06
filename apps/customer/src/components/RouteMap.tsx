@@ -25,18 +25,31 @@ interface RouteMapProps {
   orderStatus: OrderStatus;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function RouteMap({
   originLat = BAUTISTAGO_ORIGIN.lat,
   originLng = BAUTISTAGO_ORIGIN.lng,
   originAddress = BAUTISTAGO_ORIGIN.address,
   destLat = 20.91450,
   destLng = -100.74520,
-  destAddress = "Calle Los Laureles #234",
+  destAddress = "Dirección de entrega",
   driverLat,
   driverLng,
   driverSpeed,
   orderStatus,
 }: RouteMapProps) {
+  const safeDestLat = Number.isFinite(Number(destLat)) ? Number(destLat) : 20.91450;
+  const safeDestLng = Number.isFinite(Number(destLng)) ? Number(destLng) : -100.74520;
+  const safeOriginLabel = escapeHtml(originAddress.split(",")[0] || "Local Base");
+  const safeDestLabel = escapeHtml(destAddress.split(",")[0] || "Tu domicilio");
   const isEnRuta = orderStatus === "OUT_FOR_DELIVERY";
   const isEntregado = orderStatus === "DELIVERED";
 
@@ -44,9 +57,9 @@ export function RouteMap({
   const distanceKm = useMemo(() => {
     return calculateDistanceKm(
       { latitude: originLat, longitude: originLng },
-      { latitude: destLat, longitude: destLng }
+      { latitude: safeDestLat, longitude: safeDestLng }
     );
-  }, [originLat, originLng, destLat, destLng]);
+  }, [originLat, originLng, safeDestLat, safeDestLng]);
 
   const etaMinutes = useMemo(() => {
     if (isEntregado) return 0;
@@ -269,7 +282,7 @@ export function RouteMap({
     <div class="dest-floating-info">
       <span style="font-size: 18px;">${isEnRuta ? "🛵" : isEntregado ? "🎉" : "🍲"}</span>
       <div>
-        <div class="dest-floating-title">${originAddress.split(",")[0]} ➔ ${destAddress.split(",")[0]}</div>
+        <div class="dest-floating-title">${safeOriginLabel} ➔ ${safeDestLabel}</div>
         <div class="dest-floating-sub">${
           isEnRuta
             ? `${distanceKm.toFixed(1)} km · Repartidor en camino`
@@ -288,62 +301,14 @@ export function RouteMap({
   <script>
     // Origen: 1o. de Mayo 68, Ignacio Ramirez, San Miguel de Allende (Local Base)
     const originCoords = [${originLat}, ${originLng}];
-    // Destino: Calle Los Laureles #234 (San Miguel de Allende)
-    const destCoords = [${destLat}, ${destLng}];
+    // Destino: Dirección del cliente
+    const destCoords = [${safeDestLat}, ${safeDestLng}];
 
-    // Ruta fija trazada por las calles reales de San Miguel de Allende
-    const ROUTE_WAYPOINTS = [
-      [20.91513, -100.71881],
-      [20.91492, -100.71885],
-      [20.91440, -100.71901],
-      [20.91282, -100.71932],
-      [20.91146, -100.71960],
-      [20.90978, -100.71995],
-      [20.90884, -100.72013],
-      [20.90813, -100.72028],
-      [20.90777, -100.72051],
-      [20.90681, -100.72073],
-      [20.90521, -100.72104],
-      [20.90531, -100.72252],
-      [20.90548, -100.72359],
-      [20.90564, -100.72470],
-      [20.90575, -100.72573],
-      [20.90583, -100.72658],
-      [20.90590, -100.72731],
-      [20.90599, -100.72815],
-      [20.90601, -100.72881],
-      [20.90600, -100.72949],
-      [20.90602, -100.73091],
-      [20.90593, -100.73196],
-      [20.90578, -100.73269],
-      [20.90569, -100.73317],
-      [20.90560, -100.73372],
-      [20.90611, -100.73533],
-      [20.90654, -100.73642],
-      [20.90684, -100.73697],
-      [20.90724, -100.73750],
-      [20.90813, -100.73827],
-      [20.90867, -100.73858],
-      [20.90955, -100.73882],
-      [20.91046, -100.73882],
-      [20.91137, -100.73882],
-      [20.91174, -100.73893],
-      [20.91233, -100.73914],
-      [20.91273, -100.73982],
-      [20.91275, -100.74047],
-      [20.91270, -100.74201],
-      [20.91269, -100.74363],
-      [20.91264, -100.74513],
-      [20.91398, -100.74521],
-      [20.91445, -100.74524],
-      destCoords
-    ];
-
-    // Inicializar Leaflet centrado en San Miguel de Allende
+    // Inicializar Leaflet centrado entre origen y destino
     const map = L.map('map', {
       zoomControl: false,
       attributionControl: false
-    }).setView([20.911, -100.733], 14.5);
+    }).setView([(originCoords[0] + destCoords[0]) / 2, (originCoords[1] + destCoords[1]) / 2], 14.5);
 
     // Capa de calles (Google Maps - sin marcas de agua)
     const streetLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
@@ -358,10 +323,10 @@ export function RouteMap({
     });
     let isSat = false;
 
-    // ─── MARCADOR DESTINO (Calle Los Laureles #234) ───
+    // ─── MARCADOR DESTINO (Dirección del cliente) ───
     const destHtml = \`
       <div class="dest-pin-container">
-        <div class="dest-callout-pill">${destAddress.split(",")[0]}</div>
+        <div class="dest-callout-pill">${safeDestLabel}</div>
         <div class="dest-teardrop">
           <div class="dest-inner-dot"></div>
         </div>
@@ -390,67 +355,87 @@ export function RouteMap({
     });
     L.marker(originCoords, { icon: originIcon }).addTo(map);
 
-    // ─── LÍNEA DE RUTA DEL LOCAL AL CLIENTE ───
+    // ─── LÍNEA DE RUTA DINÁMICA DEL LOCAL AL CLIENTE ───
     const isEnRuta = ${isEnRuta ? "true" : "false"};
     const isEntregado = ${isEntregado ? "true" : "false"};
-    const activeDriverIndex = isEntregado
-      ? ROUTE_WAYPOINTS.length - 1
-      : isEnRuta
-      ? Math.floor(ROUTE_WAYPOINTS.length * 0.52)
-      : 0;
+    const routeLayerGroup = L.layerGroup().addTo(map);
 
-    if (isEnRuta || isEntregado) {
-      const firstHalf = ROUTE_WAYPOINTS.slice(0, activeDriverIndex + 1);
-      const secondHalf = ROUTE_WAYPOINTS.slice(activeDriverIndex);
+    function renderRoutePoints(points) {
+      routeLayerGroup.clearLayers();
+      const activeDriverIndex = isEntregado
+        ? points.length - 1
+        : isEnRuta
+        ? Math.floor(points.length * 0.5)
+        : 0;
 
-      // Tramo verde (ya recorrido)
-      L.polyline(firstHalf, {
-        color: '#00A86B',
-        weight: 6,
-        opacity: 0.95,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(map);
+      if (isEnRuta || isEntregado) {
+        const firstHalf = points.slice(0, activeDriverIndex + 1);
+        const secondHalf = points.slice(activeDriverIndex);
 
-      // Tramo azul (restante hacia el cliente)
-      L.polyline(secondHalf, {
-        color: '#0066CC',
-        weight: 6,
-        opacity: 0.95,
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(map);
+        if (firstHalf.length >= 2) {
+          L.polyline(firstHalf, {
+            color: '#00A86B',
+            weight: 6,
+            opacity: 0.95,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(routeLayerGroup);
+        }
 
-      // Marcador repartidor solo cuando la orden ya fue tomada (OUT_FOR_DELIVERY)
-      const driverPoint = ${
-        driverLat && driverLng
-          ? `[${driverLat}, ${driverLng}]`
-          : "ROUTE_WAYPOINTS[activeDriverIndex]"
-      };
-      const driverHtml = \`
-        <div class="driver-scooter-marker">🛵</div>
-      \`;
-      const driverIcon = L.divIcon({
-        className: '',
-        html: driverHtml,
-        iconSize: [44, 44],
-        iconAnchor: [22, 22]
-      });
-      L.marker(driverPoint, { icon: driverIcon, zIndexOffset: 2000 }).addTo(map);
-    } else {
-      // Mientras está en cocina / esperando repartidor, solo mostramos la ruta estimada en azul
-      L.polyline(ROUTE_WAYPOINTS, {
-        color: '#0066CC',
-        weight: 5,
-        opacity: 0.75,
-        dashArray: '8, 8',
-        lineCap: 'round',
-        lineJoin: 'round'
-      }).addTo(map);
+        if (secondHalf.length >= 2) {
+          L.polyline(secondHalf, {
+            color: '#0066CC',
+            weight: 6,
+            opacity: 0.95,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(routeLayerGroup);
+        }
+
+        const driverPoint = ${
+          driverLat && driverLng
+            ? `[${driverLat}, ${driverLng}]`
+            : "points[activeDriverIndex]"
+        };
+        const driverHtml = \`<div class="driver-scooter-marker">🛵</div>\`;
+        const driverIcon = L.divIcon({
+          className: '',
+          html: driverHtml,
+          iconSize: [44, 44],
+          iconAnchor: [22, 22]
+        });
+        L.marker(driverPoint, { icon: driverIcon, zIndexOffset: 2000 }).addTo(routeLayerGroup);
+      } else {
+        L.polyline(points, {
+          color: '#0066CC',
+          weight: 5,
+          opacity: 0.8,
+          dashArray: '8, 8',
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(routeLayerGroup);
+      }
     }
 
-    // Ajustar límites de vista para encuadrar toda la ruta
+    // Trazo inicial directo mientras carga la ruta real por calles
+    renderRoutePoints([originCoords, destCoords]);
     map.fitBounds([originCoords, destCoords], { padding: [60, 60] });
+
+    // Obtener ruta real por calles desde OSRM hacia la dirección del cliente
+    fetch('https://router.project-osrm.org/route/v1/driving/' + originCoords[1] + ',' + originCoords[0] + ';' + destCoords[1] + ',' + destCoords[0] + '?overview=full&geometries=geojson')
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data && data.routes && data.routes[0] && data.routes[0].geometry && Array.isArray(data.routes[0].geometry.coordinates)) {
+          const streetPoints = data.routes[0].geometry.coordinates.map(function(c) { return [c[1], c[0]]; });
+          if (streetPoints.length >= 2) {
+            renderRoutePoints(streetPoints);
+            map.fitBounds(L.latLngBounds(streetPoints), { padding: [60, 60] });
+          }
+        }
+      })
+      .catch(function() {
+        // Mantener línea directa de respaldo si OSRM no responde
+      });
 
     // Acciones de botones flotantes
     const btnSatellite = document.getElementById('btnSatellite');
@@ -483,10 +468,10 @@ export function RouteMap({
   }, [
     originLat,
     originLng,
-    originAddress,
-    destLat,
-    destLng,
-    destAddress,
+    safeOriginLabel,
+    safeDestLat,
+    safeDestLng,
+    safeDestLabel,
     distanceKm,
     etaMinutes,
     isEnRuta,

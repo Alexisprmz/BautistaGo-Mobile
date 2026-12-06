@@ -212,9 +212,9 @@ export function TrackingScreen({ onNavigate, onNotificationsPress }: TrackingScr
           originLat={BAUTISTAGO_ORIGIN.lat}
           originLng={BAUTISTAGO_ORIGIN.lng}
           originAddress={BAUTISTAGO_ORIGIN.address}
-          destLat={order.deliveryLat ?? 20.91450}
-          destLng={order.deliveryLng ?? -100.74520}
-          destAddress={order.deliveryAddress || "Tu domicilio"}
+          destLat={order.deliveryLat != null ? Number(order.deliveryLat) : undefined}
+          destLng={order.deliveryLng != null ? Number(order.deliveryLng) : undefined}
+          destAddress={order.deliveryAddress || "Dirección de entrega"}
           driverLat={driverLocation?.latitude}
           driverLng={driverLocation?.longitude}
           driverSpeed={driverLocation?.speed}

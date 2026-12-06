@@ -254,29 +254,6 @@ export function ProfileScreen({ onNavigate, onNotificationsPress }: ProfileScree
               </View>
             </View>
 
-            {/* Tarjeta de Dirección Predeterminada */}
-            <View style={styles.card}>
-              <View style={styles.cardHeaderRow}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Icons.Pin size={18} color={Colors.primary} />
-                  <Text style={styles.cardTitle}>Dirección de Entrega</Text>
-                </View>
-                <TouchableOpacity onPress={() => onNavigate("checkout")}>
-                  <Text style={styles.linkText}>Cambiar</Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.addressCard}>
-                <View style={styles.addressIconCircle}>
-                  <Icons.Pin size={20} color={Colors.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.addressTitle}>Casa (Predeterminada)</Text>
-                  <Text style={styles.addressSubtitle}>Calle Los Laureles #234, Col. Del Valle</Text>
-                  <Text style={styles.addressNote}>📍 San Miguel de Allende, Gto.</Text>
-                </View>
-              </View>
-            </View>
-
             {/* Accesos Rápidos */}
             <View style={styles.card}>
               <Text style={styles.cardTitle}>Accesos Rápidos</Text>

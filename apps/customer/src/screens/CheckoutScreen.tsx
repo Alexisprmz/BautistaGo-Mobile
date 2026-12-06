@@ -16,6 +16,7 @@ import { useCart } from "../store/cart";
 import { orderStore } from "../store/order";
 import { notificationStore } from "../store/notifications";
 import { api, authStorage } from "../services/api";
+import { geocodeAddress } from "../services/geocode";
 import type { ScreenName } from "../types";
 
 interface CheckoutScreenProps {
@@ -106,12 +107,15 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
     saveAddress(trimmedAddress);
     setIsSubmitting(true);
     try {
+      const geocoded = await geocodeAddress(trimmedAddress);
+      const deliveryLat = geocoded?.latitude ?? 20.91450;
+      const deliveryLng = geocoded?.longitude ?? -100.74520;
 
       const orderPayload = {
         orderType: "DELIVERY" as const,
         deliveryAddress: trimmedAddress,
-        deliveryLat: 20.91450,
-        deliveryLng: -100.74520,
+        deliveryLat,
+        deliveryLng,
         deliveryFee: deliveryFee,
         notes: instructions?.trim() || undefined,
         items: items.map((it) => ({
