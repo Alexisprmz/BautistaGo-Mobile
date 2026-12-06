@@ -282,13 +282,13 @@ export function RouteMap({
     <div class="dest-floating-info">
       <span style="font-size: 18px;">${isEnRuta ? "🛵" : isEntregado ? "🎉" : "🍲"}</span>
       <div>
-        <div class="dest-floating-title">${safeOriginLabel} ➔ ${safeDestLabel}</div>
+        <div class="dest-floating-title">${isEntregado ? "Pedido entregado" : "Reparto en camino"}</div>
         <div class="dest-floating-sub">${
           isEnRuta
-            ? `${distanceKm.toFixed(1)} km · Repartidor en camino`
+            ? `${distanceKm.toFixed(1)} km · Aprox. ${etaMinutes} min`
             : isEntregado
-            ? "Pedido entregado en tu domicilio"
-            : `${distanceKm.toFixed(1)} km · En cocina (esperando repartidor)`
+            ? "Entregado en tu domicilio"
+            : `${distanceKm.toFixed(1)} km · En cocina`
         }</div>
       </div>
     </div>
@@ -323,10 +323,9 @@ export function RouteMap({
     });
     let isSat = false;
 
-    // ─── MARCADOR DESTINO (Dirección del cliente) ───
+    // ─── MARCADOR DESTINO (Pin rojo sin etiqueta de calle) ───
     const destHtml = \`
       <div class="dest-pin-container">
-        <div class="dest-callout-pill">${safeDestLabel}</div>
         <div class="dest-teardrop">
           <div class="dest-inner-dot"></div>
         </div>
@@ -335,23 +334,22 @@ export function RouteMap({
     const destIcon = L.divIcon({
       className: '',
       html: destHtml,
-      iconSize: [160, 52],
-      iconAnchor: [80, 50]
+      iconSize: [28, 34],
+      iconAnchor: [14, 32]
     });
     L.marker(destCoords, { icon: destIcon }).addTo(map);
 
-    // ─── MARCADOR ORIGEN (Local Base / 1o. de Mayo 68) ───
+    // ─── MARCADOR ORIGEN (Punto GPS azul sin texto Local Base) ───
     const originHtml = \`
       <div class="origin-pin-container">
-        <div class="origin-callout-pill">Local Base</div>
         <div class="origin-gps-dot"></div>
       </div>
     \`;
     const originIcon = L.divIcon({
       className: '',
       html: originHtml,
-      iconSize: [120, 30],
-      iconAnchor: [100, 15]
+      iconSize: [22, 22],
+      iconAnchor: [11, 11]
     });
     L.marker(originCoords, { icon: originIcon }).addTo(map);
 

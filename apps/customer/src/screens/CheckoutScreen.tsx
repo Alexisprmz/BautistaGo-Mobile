@@ -192,9 +192,6 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
                 </Text>
               </View>
             </View>
-            <View style={styles.etaBadge}>
-              <Text style={styles.etaText}>25 - 35 min</Text>
-            </View>
           </View>
 
           <TextInput
