@@ -24,9 +24,9 @@ interface TrackingScreenProps {
 
 const STEPS: { status: OrderStatus; title: string; subtitle: string; emoji: string }[] = [
   { status: "PENDING_KITCHEN", title: "Pedido Recibido", subtitle: "Confirmado en sucursal", emoji: "📋" },
-  { status: "IN_PREPARATION", title: "En el Cazo y Pesaje", subtitle: "Maciza y costilla dorándose", emoji: "🍲" },
-  { status: "READY_FOR_PICKUP", title: "Empacado y Listo", subtitle: "Con salsas, limones y tortillas calientes", emoji: "📦" },
-  { status: "OUT_FOR_DELIVERY", title: "Repartidor en Ruta", subtitle: "Pablito viaja hacia tu domicilio", emoji: "🛵" },
+  { status: "IN_PREPARATION", title: "En el Cazo y Pesaje", subtitle: "Maciza y costilla dorándose en cocina", emoji: "🍲" },
+  { status: "READY_FOR_PICKUP", title: "Empacado y Listo", subtitle: "Esperando a que un repartidor tome tu orden", emoji: "📦" },
+  { status: "OUT_FOR_DELIVERY", title: "Repartidor en Ruta", subtitle: "Un repartidor tomó tu pedido y va en camino", emoji: "🛵" },
   { status: "DELIVERED", title: "Entregado y Cobrado", subtitle: "¡A disfrutar tus carnitas!", emoji: "🎉" },
 ];
 
@@ -126,6 +126,50 @@ export function TrackingScreen({ onNavigate, onNotificationsPress }: TrackingScr
     ]);
   };
 
+  const isOutForDelivery = order.status === "OUT_FOR_DELIVERY";
+  const isDelivered = order.status === "DELIVERED";
+
+  const statusMeta = (() => {
+    switch (order.status) {
+      case "PENDING_KITCHEN":
+        return {
+          badge: "EN COCINA · RECIBIDO",
+          title: "Tu pedido está en cocina",
+          eta: "En preparación inicial · Esperando turno en el cazo",
+        };
+      case "IN_PREPARATION":
+        return {
+          badge: "EN PREPARACIÓN",
+          title: "¡Estamos preparando tus carnitas!",
+          eta: "Dorándose y pesándose en cocina · Listo pronto",
+        };
+      case "READY_FOR_PICKUP":
+        return {
+          badge: "LISTO · ESPERANDO REPARTIDOR",
+          title: "¡Empacado y listo en barra!",
+          eta: "Esperando a que un repartidor tome tu orden",
+        };
+      case "OUT_FOR_DELIVERY":
+        return {
+          badge: "EN REPARTO",
+          title: "¡Tu pedido va en camino calientito!",
+          eta: "El repartidor tomó tu orden y va hacia tu domicilio",
+        };
+      case "DELIVERED":
+        return {
+          badge: "ENTREGADO",
+          title: "¡Pedido entregado!",
+          eta: "Entregado en tu domicilio",
+        };
+      default:
+        return {
+          badge: "EN PREPARACIÓN",
+          title: "Procesando tu pedido",
+          eta: "En cocina",
+        };
+    }
+  })();
+
   return (
     <View style={styles.container}>
       <Header
@@ -142,26 +186,19 @@ export function TrackingScreen({ onNavigate, onNotificationsPress }: TrackingScr
               <Icons.Receipt size={14} color={Colors.blue} />
               <Text style={styles.folioTagText}>FOLIO #{order.orderNumber}</Text>
             </View>
-            <View style={styles.routeTag}>
-              <View style={styles.routeDot} />
-              <Text style={styles.routeTagText}>
-                {order.status === "OUT_FOR_DELIVERY"
-                  ? "EN RUTA EXPRÉS"
-                  : order.status === "DELIVERED"
-                  ? "ENTREGADO"
-                  : "EN PREPARACIÓN"}
+            <View style={[styles.routeTag, isOutForDelivery && { backgroundColor: "#DCFCE7" }]}>
+              <View style={[styles.routeDot, isOutForDelivery && { backgroundColor: Colors.emerald }]} />
+              <Text style={[styles.routeTagText, isOutForDelivery && { color: Colors.emerald }]}>
+                {statusMeta.badge}
               </Text>
             </View>
           </View>
 
-          <Text style={styles.folioTitle}>¡Tu pedido va en camino calientito!</Text>
+          <Text style={styles.folioTitle}>{statusMeta.title}</Text>
 
           <View style={styles.etaRow}>
-            <Text style={{ fontSize: 18 }}>⏱️</Text>
-            <Text style={styles.etaText}>
-              Llegada estimada <Text style={{ fontWeight: "900", color: Colors.blue }}>12:45 PM</Text>{" "}
-              (en 14 minutos)
-            </Text>
+            <Text style={{ fontSize: 18 }}>{isOutForDelivery ? "🛵" : "🍲"}</Text>
+            <Text style={styles.etaText}>{statusMeta.eta}</Text>
           </View>
 
           {/* Progress Bar */}
@@ -170,51 +207,73 @@ export function TrackingScreen({ onNavigate, onNotificationsPress }: TrackingScr
           </View>
         </View>
 
-        {/* Mapa Estilo Apple Maps (iOS) y Simulación de Entrega */}
+        {/* Mapa Estilo Apple Maps (iOS) */}
         <RouteMap
           originLat={BAUTISTAGO_ORIGIN.lat}
           originLng={BAUTISTAGO_ORIGIN.lng}
           originAddress={BAUTISTAGO_ORIGIN.address}
           destLat={order.deliveryLat ?? 20.91450}
           destLng={order.deliveryLng ?? -100.74520}
-          destAddress={order.deliveryAddress || "Calle Los Laureles #234, Centro, San Miguel de Allende"}
+          destAddress={order.deliveryAddress || "Tu domicilio"}
           driverLat={driverLocation?.latitude}
           driverLng={driverLocation?.longitude}
           driverSpeed={driverLocation?.speed}
           orderStatus={order.status}
         />
 
-        {/* Tarjeta del Repartidor */}
-        <View style={styles.driverCard}>
-          <View style={styles.driverProfileRow}>
-            <View style={styles.driverAvatarCircle}>
-              <Text style={{ fontSize: 32 }}>🛵🐷</Text>
-            </View>
-
-            <View style={styles.driverInfo}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={styles.driverName}>Pablito Bautista</Text>
-                <View style={styles.officialBadge}>
-                  <Text style={styles.officialBadgeText}>Oficial</Text>
-                </View>
+        {/* Tarjeta del Repartidor: solo cuando un repartidor ya tomó la orden (en reparto) */}
+        {isOutForDelivery || isDelivered ? (
+          <View style={styles.driverCard}>
+            <View style={styles.driverProfileRow}>
+              <View style={styles.driverAvatarCircle}>
+                <Text style={{ fontSize: 32 }}>🛵🐷</Text>
               </View>
-              <Text style={styles.driverTagline}>"El Cerdito Veloz de Los Cazos"</Text>
-              <Text style={styles.driverVehicle}>⭐ 4.95 (1,200+ viajes) · Vespa BTO-44</Text>
+
+              <View style={styles.driverInfo}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Text style={styles.driverName}>Repartidor BautistaGo</Text>
+                  <View style={styles.officialBadge}>
+                    <Text style={styles.officialBadgeText}>En Ruta</Text>
+                  </View>
+                </View>
+                <Text style={styles.driverTagline}>"Tu pedido ya salió de cocina"</Text>
+                <Text style={styles.driverVehicle}>Caja térmica · Entrega directa</Text>
+              </View>
+            </View>
+
+            <View style={styles.driverActionsRow}>
+              <TouchableOpacity style={styles.callButton} onPress={handleCall} activeOpacity={0.8}>
+                <Icons.Phone size={16} color={Colors.blue} />
+                <Text style={styles.callButtonText}>Llamar</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.chatButton} onPress={handleSupport} activeOpacity={0.8}>
+                <Icons.Chat size={16} color="#FFF" />
+                <Text style={styles.chatButtonText}>Chat de Soporte</Text>
+              </TouchableOpacity>
             </View>
           </View>
-
-          <View style={styles.driverActionsRow}>
-            <TouchableOpacity style={styles.callButton} onPress={handleCall} activeOpacity={0.8}>
-              <Icons.Phone size={16} color={Colors.blue} />
-              <Text style={styles.callButtonText}>Llamar</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.chatButton} onPress={handleSupport} activeOpacity={0.8}>
-              <Icons.Chat size={16} color="#FFF" />
-              <Text style={styles.chatButtonText}>Chat de Soporte</Text>
-            </TouchableOpacity>
+        ) : (
+          <View style={styles.driverCard}>
+            <View style={styles.driverProfileRow}>
+              <View style={[styles.driverAvatarCircle, { backgroundColor: "#FEF3C7" }]}>
+                <Text style={{ fontSize: 30 }}>🍲</Text>
+              </View>
+              <View style={styles.driverInfo}>
+                <Text style={styles.driverName}>
+                  {order.status === "READY_FOR_PICKUP"
+                    ? "Buscando repartidor disponible"
+                    : "Preparando en cocina"}
+                </Text>
+                <Text style={styles.driverVehicle}>
+                  {order.status === "READY_FOR_PICKUP"
+                    ? "Tu pedido está listo y empacado. En cuanto un repartidor lo tome cambiará a En Reparto."
+                    : "Tu pedido está en cocina. Pasará a reparto hasta que quede listo y lo tome un repartidor."}
+                </Text>
+              </View>
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Estado de tu Comanda (Timeline 5 Pasos) */}
         <View style={styles.timelineCard}>
@@ -280,12 +339,14 @@ export function TrackingScreen({ onNavigate, onNotificationsPress }: TrackingScr
 
           <View style={styles.paymentBreakdown}>
             <View style={styles.paymentRow}>
-              <Text style={styles.paymentLabel}>Pagas con billete de:</Text>
-              <Text style={styles.paymentVal}>$500.00 MXN</Text>
+              <Text style={styles.paymentLabel}>Dirección de entrega:</Text>
+              <Text style={[styles.paymentVal, { maxWidth: "60%", textAlign: "right" }]} numberOfLines={2}>
+                {order.deliveryAddress || "Entrega a domicilio"}
+              </Text>
             </View>
             <View style={styles.paymentRow}>
-              <Text style={styles.paymentLabel}>Cambio exacto preparado:</Text>
-              <Text style={[styles.paymentVal, { color: Colors.blue }]}>$165.00 MXN</Text>
+              <Text style={styles.paymentLabel}>Total a pagar al recibir:</Text>
+              <Text style={[styles.paymentVal, { color: Colors.blue }]}>{formatMoney(order.total)} MXN</Text>
             </View>
           </View>
 

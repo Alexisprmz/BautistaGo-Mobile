@@ -267,10 +267,16 @@ export function RouteMap({
 
     <!-- Badge Info Trayecto -->
     <div class="dest-floating-info">
-      <span style="font-size: 18px;">🛵</span>
+      <span style="font-size: 18px;">${isEnRuta ? "🛵" : isEntregado ? "🎉" : "🍲"}</span>
       <div>
         <div class="dest-floating-title">${originAddress.split(",")[0]} ➔ ${destAddress.split(",")[0]}</div>
-        <div class="dest-floating-sub">${distanceKm.toFixed(1)} km · Aprox. ${etaMinutes} min</div>
+        <div class="dest-floating-sub">${
+          isEnRuta
+            ? `${distanceKm.toFixed(1)} km · Repartidor en camino`
+            : isEntregado
+            ? "Pedido entregado en tu domicilio"
+            : `${distanceKm.toFixed(1)} km · En cocina (esperando repartidor)`
+        }</div>
       </div>
     </div>
 
@@ -385,41 +391,63 @@ export function RouteMap({
     L.marker(originCoords, { icon: originIcon }).addTo(map);
 
     // ─── LÍNEA DE RUTA DEL LOCAL AL CLIENTE ───
-    // Trazado de ruta completo: verde en el tramo inicial y azul hacia el destino
-    const halfIndex = Math.floor(ROUTE_WAYPOINTS.length * 0.52);
-    const firstHalf = ROUTE_WAYPOINTS.slice(0, halfIndex + 1);
-    const secondHalf = ROUTE_WAYPOINTS.slice(halfIndex);
+    const isEnRuta = ${isEnRuta ? "true" : "false"};
+    const isEntregado = ${isEntregado ? "true" : "false"};
+    const activeDriverIndex = isEntregado
+      ? ROUTE_WAYPOINTS.length - 1
+      : isEnRuta
+      ? Math.floor(ROUTE_WAYPOINTS.length * 0.52)
+      : 0;
 
-    // Tramo verde (desde Local Base)
-    L.polyline(firstHalf, {
-      color: '#00A86B',
-      weight: 6,
-      opacity: 0.95,
-      lineCap: 'round',
-      lineJoin: 'round'
-    }).addTo(map);
+    if (isEnRuta || isEntregado) {
+      const firstHalf = ROUTE_WAYPOINTS.slice(0, activeDriverIndex + 1);
+      const secondHalf = ROUTE_WAYPOINTS.slice(activeDriverIndex);
 
-    // Tramo azul (hacia Calle Los Laureles)
-    L.polyline(secondHalf, {
-      color: '#0066CC',
-      weight: 6,
-      opacity: 0.95,
-      lineCap: 'round',
-      lineJoin: 'round'
-    }).addTo(map);
+      // Tramo verde (ya recorrido)
+      L.polyline(firstHalf, {
+        color: '#00A86B',
+        weight: 6,
+        opacity: 0.95,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(map);
 
-    // ─── MARCADOR REPARTIDOR (En ruta) ───
-    const driverPoint = ROUTE_WAYPOINTS[halfIndex];
-    const driverHtml = \`
-      <div class="driver-scooter-marker">🛵</div>
-    \`;
-    const driverIcon = L.divIcon({
-      className: '',
-      html: driverHtml,
-      iconSize: [44, 44],
-      iconAnchor: [22, 22]
-    });
-    L.marker(driverPoint, { icon: driverIcon, zIndexOffset: 2000 }).addTo(map);
+      // Tramo azul (restante hacia el cliente)
+      L.polyline(secondHalf, {
+        color: '#0066CC',
+        weight: 6,
+        opacity: 0.95,
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(map);
+
+      // Marcador repartidor solo cuando la orden ya fue tomada (OUT_FOR_DELIVERY)
+      const driverPoint = ${
+        driverLat && driverLng
+          ? `[${driverLat}, ${driverLng}]`
+          : "ROUTE_WAYPOINTS[activeDriverIndex]"
+      };
+      const driverHtml = \`
+        <div class="driver-scooter-marker">🛵</div>
+      \`;
+      const driverIcon = L.divIcon({
+        className: '',
+        html: driverHtml,
+        iconSize: [44, 44],
+        iconAnchor: [22, 22]
+      });
+      L.marker(driverPoint, { icon: driverIcon, zIndexOffset: 2000 }).addTo(map);
+    } else {
+      // Mientras está en cocina / esperando repartidor, solo mostramos la ruta estimada en azul
+      L.polyline(ROUTE_WAYPOINTS, {
+        color: '#0066CC',
+        weight: 5,
+        opacity: 0.75,
+        dashArray: '8, 8',
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(map);
+    }
 
     // Ajustar límites de vista para encuadrar toda la ruta
     map.fitBounds([originCoords, destCoords], { padding: [60, 60] });
@@ -461,6 +489,10 @@ export function RouteMap({
     destAddress,
     distanceKm,
     etaMinutes,
+    isEnRuta,
+    isEntregado,
+    driverLat,
+    driverLng,
   ]);
 
   return (

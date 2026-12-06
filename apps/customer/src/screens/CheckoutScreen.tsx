@@ -24,14 +24,34 @@ interface CheckoutScreenProps {
   onNavigate?: (screen: ScreenName) => void;
 }
 
+const ADDRESS_STORAGE_KEY = "bautistago-customer-address";
+
+function readSavedAddress(): string {
+  try {
+    if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
+      return window.localStorage.getItem(ADDRESS_STORAGE_KEY) || "";
+    }
+  } catch {
+    // ignorar
+  }
+  return "";
+}
+
+function saveAddress(addr: string): void {
+  try {
+    if (typeof window !== "undefined" && typeof window.localStorage !== "undefined") {
+      window.localStorage.setItem(ADDRESS_STORAGE_KEY, addr);
+    }
+  } catch {
+    // ignorar
+  }
+}
+
 export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutScreenProps) {
   const { items, subtotal, deliveryFee, total, updateQuantity, removeItem, clear } = useCart();
-  const [address, setAddress] = useState(
-    "Calle Los Laureles #234, Centro, 37700 San Miguel de Allende, Gto."
-  );
-  const [instructions, setInstructions] = useState(
-    "Timbre blanco al lado de la reja negra. Si no responde, por favor llamar."
-  );
+  const [address, setAddress] = useState(() => readSavedAddress());
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const [instructions, setInstructions] = useState("");
   const [cashTendered, setCashTendered] = useState<number>(500);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -72,12 +92,24 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
       return;
     }
 
+    const trimmedAddress = address.trim();
+    if (trimmedAddress.length < 6) {
+      setAddressError("Ingresa tu dirección de entrega completa (calle, número y colonia).");
+      Alert.alert(
+        "Dirección requerida",
+        "Por favor ingresa tu dirección completa de entrega antes de confirmar el pedido."
+      );
+      return;
+    }
+
+    setAddressError(null);
+    saveAddress(trimmedAddress);
     setIsSubmitting(true);
     try {
 
       const orderPayload = {
         orderType: "DELIVERY" as const,
-        deliveryAddress: address,
+        deliveryAddress: trimmedAddress,
         deliveryLat: 20.91450,
         deliveryLng: -100.74520,
         deliveryFee: deliveryFee,
@@ -142,22 +174,42 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
           </View>
         </View>
 
-        {/* Tarjeta Entrega a Domicilio */}
-        <View style={styles.deliveryCard}>
+        {/* Tarjeta Entrega a Domicilio (Dirección Editable) */}
+        <View style={[styles.deliveryCard, addressError && styles.deliveryCardError]}>
           <View style={styles.deliveryHeaderRow}>
             <View style={styles.deliveryTitleRow}>
               <View style={styles.pinCircle}>
                 <Icons.Pin size={16} color={Colors.primary} />
               </View>
-              <View>
-                <Text style={styles.deliveryTypeLabel}>ENTREGA A DOMICILIO</Text>
-                <Text style={styles.deliveryAddressText}>{address}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.deliveryTypeLabel}>DIRECCIÓN DE ENTREGA A DOMICILIO</Text>
+                <Text style={styles.deliverySubHint}>
+                  Escribe la calle, número exterior/interior y colonia donde recibirás tu pedido.
+                </Text>
               </View>
             </View>
             <View style={styles.etaBadge}>
               <Text style={styles.etaText}>25 - 35 min</Text>
             </View>
           </View>
+
+          <TextInput
+            style={[styles.addressInput, addressError && styles.addressInputError]}
+            value={address}
+            onChangeText={(text) => {
+              setAddress(text);
+              if (addressError) setAddressError(null);
+              saveAddress(text);
+            }}
+            placeholder="Ej. Calle Hidalgo #45, Centro, San Miguel de Allende"
+            placeholderTextColor={Colors.textMuted}
+            multiline
+            numberOfLines={2}
+          />
+
+          {addressError ? (
+            <Text style={styles.addressErrorText}>{addressError}</Text>
+          ) : null}
         </View>
 
         {/* Resumen del Pedido */}
@@ -324,11 +376,13 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
 
         {/* Instrucciones para el repartidor */}
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Instrucciones para el repartidor</Text>
+          <Text style={styles.sectionTitle}>Referencias o instrucciones de entrega</Text>
           <TextInput
             style={styles.instructionsInput}
             value={instructions}
             onChangeText={setInstructions}
+            placeholder="Ej. Portón café, tocar timbre o llamar al llegar (opcional)"
+            placeholderTextColor={Colors.textMuted}
             multiline
             numberOfLines={2}
           />
@@ -468,6 +522,39 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     borderColor: Colors.border,
+  },
+  deliveryCardError: {
+    borderColor: Colors.primary,
+  },
+  deliverySubHint: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 15,
+  },
+  addressInput: {
+    marginTop: 10,
+    backgroundColor: Colors.background,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    fontWeight: "700",
+    color: Colors.text,
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    minHeight: 54,
+    textAlignVertical: "top",
+  },
+  addressInputError: {
+    borderColor: Colors.primary,
+    backgroundColor: "#FEF2F2",
+  },
+  addressErrorText: {
+    marginTop: 6,
+    fontSize: 11,
+    fontWeight: "700",
+    color: Colors.primary,
   },
   deliveryHeaderRow: {
     flexDirection: "row",
