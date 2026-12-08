@@ -63,6 +63,7 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const skipNextGeocodeRef = useRef(false);
+  const reverseSeqRef = useRef(0);
   const [instructions, setInstructions] = useState("");
   const [cashTendered, setCashTendered] = useState<number>(500);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -120,6 +121,18 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
     );
+  };
+
+  const handlePinMoved = async (coords: { latitude: number; longitude: number }) => {
+    setPinCoords(coords);
+    setHasCustomPin(true);
+    const seq = ++reverseSeqRef.current;
+    const resolvedAddress = await reverseGeocode(coords.latitude, coords.longitude);
+    if (seq !== reverseSeqRef.current || !resolvedAddress) return;
+    skipNextGeocodeRef.current = true;
+    setAddress(resolvedAddress);
+    saveAddress(resolvedAddress);
+    setAddressError(null);
   };
 
   // Si no hay productos en el carrito, se cierra la pantalla del carrito automáticamente
@@ -305,10 +318,7 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
           <AddressPickerMap
             latitude={pinCoords.latitude}
             longitude={pinCoords.longitude}
-            onLocationChange={(coords) => {
-              setPinCoords(coords);
-              setHasCustomPin(true);
-            }}
+            onLocationChange={handlePinMoved}
           />
         </View>
 
