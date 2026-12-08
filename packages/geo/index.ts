@@ -81,3 +81,53 @@ export async function geocodeAddress(address: string): Promise<Coordinates> {
 
   return DEFAULT_SMA_CENTER;
 }
+
+/**
+ * Convierte coordenadas GPS en una dirección legible usando OpenStreetMap Nominatim.
+ */
+export async function reverseGeocode(latitude: number, longitude: number): Promise<string | null> {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4500);
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(
+      String(latitude)
+    )}&lon=${encodeURIComponent(String(longitude))}&addressdetails=1`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      display_name?: string;
+      address?: {
+        road?: string;
+        house_number?: string;
+        neighbourhood?: string;
+        suburb?: string;
+        city?: string;
+        town?: string;
+        village?: string;
+        postcode?: string;
+        state?: string;
+      };
+    };
+
+    const addr = data?.address;
+    if (addr) {
+      const street = [addr.road, addr.house_number].filter(Boolean).join(" ");
+      const colony = addr.neighbourhood || addr.suburb;
+      const city = addr.city || addr.town || addr.village;
+      const parts = [street, colony, addr.postcode, city, addr.state].filter(Boolean);
+      if (parts.length >= 2) {
+        return parts.join(", ");
+      }
+    }
+
+    return data?.display_name ?? null;
+  } catch {
+    return null;
+  }
+}

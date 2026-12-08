@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import type { Order, OrderStatus } from "@bautistago/api-client";
-import { getSocket } from "../services/api";
+import { api, authStorage, getSocket } from "../services/api";
 import { WS_CLIENT_EVENTS, WS_SERVER_EVENTS, type OrderStatusChangedPayload, type TelemetryLocationPayload } from "@bautistago/ws-client";
 import { notificationStore } from "./notifications";
 
@@ -14,10 +14,52 @@ export interface DriverTelemetry {
 let activeOrder: Order | null = null;
 let driverLocation: DriverTelemetry | null = null;
 let socketInitialized = false;
+let pollTimer: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
 
 function notify() {
   listeners.forEach((l) => l());
+}
+
+async function reconcileActiveOrder() {
+  const current = activeOrder;
+  if (!current || !authStorage.getTokens()) return;
+  if (current.status === "DELIVERED" || current.status === "CANCELLED") {
+    stopPolling();
+    return;
+  }
+  try {
+    const fresh = await api.orders.getById(current.id);
+    if (!fresh) return;
+    const statusChanged = fresh.status !== current.status;
+    const driverChanged = fresh.driverId !== current.driverId;
+    if (statusChanged || driverChanged) {
+      activeOrder = fresh;
+      if (statusChanged) {
+        notificationStore.pushStatusChange(fresh.status, fresh.id, fresh.orderNumber);
+      }
+      if (fresh.status === "DELIVERED" || fresh.status === "CANCELLED") {
+        stopPolling();
+      }
+      notify();
+    }
+  } catch {
+    // Ignorar fallos de red transitorios durante reconciliación
+  }
+}
+
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(() => {
+    void reconcileActiveOrder();
+  }, 6000);
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
 }
 
 function initGlobalSocket() {
@@ -29,6 +71,7 @@ function initGlobalSocket() {
     const current = orderStore.getActiveOrder();
     if (current) {
       socket.emit(WS_CLIENT_EVENTS.ORDER_SUBSCRIBE, current.id);
+      void reconcileActiveOrder();
     }
   });
 
@@ -62,7 +105,17 @@ export const orderStore = {
     initGlobalSocket();
     if (order) {
       const socket = getSocket();
+      if (!socket.connected && authStorage.getTokens()?.accessToken) {
+        socket.connect();
+      }
       socket.emit(WS_CLIENT_EVENTS.ORDER_SUBSCRIBE, order.id);
+      if (order.status !== "DELIVERED" && order.status !== "CANCELLED") {
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    } else {
+      stopPolling();
     }
     notify();
   },

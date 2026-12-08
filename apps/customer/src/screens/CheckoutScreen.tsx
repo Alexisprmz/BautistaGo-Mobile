@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -9,14 +9,16 @@ import {
   SafeAreaView,
   ActivityIndicator,
   Alert,
+  Platform,
 } from "react-native";
 import { Colors, formatMoney } from "@bautistago/ui";
 import { Icons } from "../components/Icons";
+import { AddressPickerMap } from "../components/AddressPickerMap";
 import { useCart } from "../store/cart";
 import { orderStore } from "../store/order";
 import { notificationStore } from "../store/notifications";
 import { api, authStorage } from "../services/api";
-import { geocodeAddress } from "@bautistago/geo";
+import { geocodeAddress, reverseGeocode } from "@bautistago/geo";
 import type { ScreenName } from "../types";
 
 interface CheckoutScreenProps {
@@ -48,13 +50,77 @@ function saveAddress(addr: string): void {
   }
 }
 
+const DEFAULT_SMA_PIN = { latitude: 20.9145, longitude: -100.7452 };
+
 export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutScreenProps) {
   const { items, subtotal, deliveryFee, total, updateQuantity, removeItem, clear } = useCart();
   const [address, setAddress] = useState(() => readSavedAddress());
   const [addressError, setAddressError] = useState<string | null>(null);
+  const [pinCoords, setPinCoords] = useState<{ latitude: number; longitude: number }>(
+    DEFAULT_SMA_PIN
+  );
+  const [hasCustomPin, setHasCustomPin] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const skipNextGeocodeRef = useRef(false);
   const [instructions, setInstructions] = useState("");
   const [cashTendered, setCashTendered] = useState<number>(500);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Al escribir la dirección a mano, mover el pin en el mini-mapa con debounce
+  useEffect(() => {
+    const trimmed = address.trim();
+    if (trimmed.length < 6) return;
+    if (skipNextGeocodeRef.current) {
+      skipNextGeocodeRef.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      geocodeAddress(trimmed)
+        .then((coords) => {
+          setPinCoords(coords);
+          setHasCustomPin(true);
+        })
+        .catch(() => {});
+    }, 750);
+    return () => clearTimeout(timer);
+  }, [address]);
+
+  const handleUseCurrentLocation = () => {
+    setGpsError(null);
+    if (Platform.OS !== "web" || typeof navigator === "undefined" || !navigator.geolocation) {
+      setGpsError("La geolocalización no está disponible en este navegador.");
+      return;
+    }
+
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        setPinCoords({ latitude: lat, longitude: lng });
+        setHasCustomPin(true);
+
+        const resolvedAddress = await reverseGeocode(lat, lng);
+        if (resolvedAddress) {
+          skipNextGeocodeRef.current = true;
+          setAddress(resolvedAddress);
+          saveAddress(resolvedAddress);
+          setAddressError(null);
+        }
+        setLocatingGps(false);
+      },
+      (err) => {
+        setLocatingGps(false);
+        if (err.code === 1) {
+          setGpsError("Permiso de ubicación denegado. Puedes mover el pin rojo manualmente en el mapa.");
+        } else {
+          setGpsError("No se pudo obtener tu ubicación actual. Mueve el pin manualmente en el mapa.");
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    );
+  };
 
   // Si no hay productos en el carrito, se cierra la pantalla del carrito automáticamente
   useEffect(() => {
@@ -107,9 +173,13 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
     saveAddress(trimmedAddress);
     setIsSubmitting(true);
     try {
-      const geo = await geocodeAddress(trimmedAddress);
-      const deliveryLat = geo.latitude;
-      const deliveryLng = geo.longitude;
+      let deliveryLat = pinCoords.latitude;
+      let deliveryLng = pinCoords.longitude;
+      if (!hasCustomPin) {
+        const geo = await geocodeAddress(trimmedAddress);
+        deliveryLat = geo.latitude;
+        deliveryLng = geo.longitude;
+      }
 
       const orderPayload = {
         orderType: "DELIVERY" as const,
@@ -211,6 +281,35 @@ export function CheckoutScreen({ onBack, onOrderPlaced, onNavigate }: CheckoutSc
           {addressError ? (
             <Text style={styles.addressErrorText}>{addressError}</Text>
           ) : null}
+
+          {/* Botón Usar mi ubicación actual */}
+          <TouchableOpacity
+            style={styles.gpsBtn}
+            onPress={handleUseCurrentLocation}
+            disabled={locatingGps}
+            activeOpacity={0.8}
+          >
+            {locatingGps ? (
+              <ActivityIndicator size="small" color={Colors.blue} />
+            ) : (
+              <Icons.Pin size={15} color={Colors.blue} />
+            )}
+            <Text style={styles.gpsBtnText}>
+              {locatingGps ? "Obteniendo ubicación GPS..." : "Usar mi ubicación actual"}
+            </Text>
+          </TouchableOpacity>
+
+          {gpsError ? <Text style={styles.gpsErrorText}>{gpsError}</Text> : null}
+
+          {/* Mini-mapa con pin arrastrable */}
+          <AddressPickerMap
+            latitude={pinCoords.latitude}
+            longitude={pinCoords.longitude}
+            onLocationChange={(coords) => {
+              setPinCoords(coords);
+              setHasCustomPin(true);
+            }}
+          />
         </View>
 
         {/* Resumen del Pedido */}
@@ -556,6 +655,30 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     color: Colors.primary,
+  },
+  gpsBtn: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: Colors.blueLight,
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  gpsBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: Colors.blue,
+  },
+  gpsErrorText: {
+    marginTop: 6,
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#B45309",
   },
   deliveryHeaderRow: {
     flexDirection: "row",

@@ -95,9 +95,9 @@ export const api = createApiClient({
 export function getSocket(): Socket {
   if (!socketInstance) {
     socketInstance = io(WS_URL, {
-      transports: ["websocket"],
+      transports: ["websocket", "polling"],
       auth: (cb) => cb({ token: currentTokens?.accessToken }),
-      autoConnect: true,
+      autoConnect: Boolean(currentTokens?.accessToken),
       reconnectionDelayMax: 5000,
     });
   }
