@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { View, Text, StyleSheet, Platform } from "react-native";
 import { Colors } from "@bautistago/ui";
 import { calculateDistanceKm, estimateDeliveryMinutes } from "@bautistago/geo";
@@ -76,14 +76,17 @@ export function RouteMap({
   }, [distanceKm, orderStatus, isEntregado]);
 
   // Enviar actualización de telemetría GPS al iframe sin recargar el mapa
-  useEffect(() => {
+  const sendTelemetryToIframe = useCallback(() => {
     if (Platform.OS !== "web" || !iframeRef.current?.contentWindow) return;
     if (driverLat == null || driverLng == null) return;
+    const lat = Number(driverLat);
+    const lng = Number(driverLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
     iframeRef.current.contentWindow.postMessage(
       {
         type: "UPDATE_TELEMETRY",
-        lat: Number(driverLat),
-        lng: Number(driverLng),
+        lat,
+        lng,
         speed: driverSpeed,
         distanceKm,
         etaMinutes,
@@ -91,6 +94,10 @@ export function RouteMap({
       "*"
     );
   }, [driverLat, driverLng, driverSpeed, distanceKm, etaMinutes]);
+
+  useEffect(() => {
+    sendTelemetryToIframe();
+  }, [sendTelemetryToIframe]);
 
   // Posición del repartidor si está en camino
   const driverPosition = useMemo(() => {
@@ -469,6 +476,7 @@ export function RouteMap({
           if (driverMarker) {
             driverMarker.setLatLng(currentDriverPos);
           }
+          map.panTo(currentDriverPos, { animate: true });
           renderRoutePoints(streetPointsCache);
           const subEl = document.getElementById('routeSubText');
           if (subEl && typeof event.data.distanceKm === 'number' && typeof event.data.etaMinutes === 'number') {
@@ -538,6 +546,7 @@ export function RouteMap({
           <iframe
             ref={iframeRef}
             srcDoc={mapHtml}
+            onLoad={sendTelemetryToIframe}
             style={
               {
                 width: "100%",
