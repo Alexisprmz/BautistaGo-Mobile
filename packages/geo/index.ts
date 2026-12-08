@@ -31,3 +31,53 @@ export function estimateDeliveryMinutes(distanceKm: number, prepRemainingMin = 1
   const travelMin = Math.round((distanceKm / 30) * 60);
   return Math.max(5, prepRemainingMin + travelMin);
 }
+
+const DEFAULT_SMA_CENTER: Coordinates = {
+  latitude: 20.9145,
+  longitude: -100.7452,
+};
+
+/**
+ * Geocodifica una dirección de entrega usando OpenStreetMap Nominatim
+ * enfocada en San Miguel de Allende, Guanajuato.
+ */
+export async function geocodeAddress(address: string): Promise<Coordinates> {
+  const cleaned = address.trim();
+  if (!cleaned) return DEFAULT_SMA_CENTER;
+
+  const lower = cleaned.toLowerCase();
+  const hasCity =
+    lower.includes("san miguel") || lower.includes("guanajuato") || lower.includes("gto");
+  const queries = hasCity
+    ? [cleaned]
+    : [`${cleaned}, San Miguel de Allende, Guanajuato`, cleaned];
+
+  for (const q of queries) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4500);
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=mx&viewbox=-100.88,21.02,-100.60,20.80&q=${encodeURIComponent(
+        q
+      )}`;
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+      clearTimeout(timeout);
+
+      if (!res.ok) continue;
+      const data = (await res.json()) as Array<{ lat?: string; lon?: string }>;
+      if (Array.isArray(data) && data.length > 0) {
+        const lat = Number(data[0].lat);
+        const lng = Number(data[0].lon);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          return { latitude: lat, longitude: lng };
+        }
+      }
+    } catch {
+      // Intentar siguiente consulta o devolver centro por defecto
+    }
+  }
+
+  return DEFAULT_SMA_CENTER;
+}

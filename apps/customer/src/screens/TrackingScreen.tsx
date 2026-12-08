@@ -208,20 +208,24 @@ export function TrackingScreen({ onNavigate, onNotificationsPress }: TrackingScr
         </View>
 
         {/* Mapa Estilo Apple Maps (iOS): visible hasta que el repartidor tome la orden */}
-        {(isOutForDelivery || isDelivered) && (
-          <RouteMap
-            originLat={BAUTISTAGO_ORIGIN.lat}
-            originLng={BAUTISTAGO_ORIGIN.lng}
-            originAddress={BAUTISTAGO_ORIGIN.address}
-            destLat={order.deliveryLat != null ? Number(order.deliveryLat) : undefined}
-            destLng={order.deliveryLng != null ? Number(order.deliveryLng) : undefined}
-            destAddress={order.deliveryAddress || "Dirección de entrega"}
-            driverLat={driverLocation?.latitude}
-            driverLng={driverLocation?.longitude}
-            driverSpeed={driverLocation?.speed}
-            orderStatus={order.status}
-          />
-        )}
+        {(isOutForDelivery || isDelivered) && (() => {
+          const parsedLat = Number(order.deliveryLat);
+          const parsedLng = Number(order.deliveryLng);
+          return (
+            <RouteMap
+              originLat={BAUTISTAGO_ORIGIN.lat}
+              originLng={BAUTISTAGO_ORIGIN.lng}
+              originAddress={BAUTISTAGO_ORIGIN.address}
+              destLat={order.deliveryLat != null && Number.isFinite(parsedLat) ? parsedLat : undefined}
+              destLng={order.deliveryLng != null && Number.isFinite(parsedLng) ? parsedLng : undefined}
+              destAddress={order.deliveryAddress || "Dirección de entrega"}
+              driverLat={driverLocation?.latitude}
+              driverLng={driverLocation?.longitude}
+              driverSpeed={driverLocation?.speed}
+              orderStatus={order.status}
+            />
+          );
+        })()}
 
         {/* Tarjeta del Repartidor: solo cuando un repartidor ya tomó la orden (en reparto) */}
         {isOutForDelivery || isDelivered ? (

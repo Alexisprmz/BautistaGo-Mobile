@@ -1,15 +1,14 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { View, Text, StyleSheet, Platform } from "react-native";
 import { Colors } from "@bautistago/ui";
-import { Icons } from "./Icons";
 import { calculateDistanceKm, estimateDeliveryMinutes } from "@bautistago/geo";
 import type { OrderStatus } from "@bautistago/api-client";
 
-// Ubicación fija del cazo matriz solicitada por el usuario
+// Ubicación fija del cazo matriz (mismo punto que usa la app de repartidor para 1o. de Mayo 68)
 export const BAUTISTAGO_ORIGIN = {
   address: "1o. de Mayo 68, Ignacio Ramirez, 37748 San Miguel de Allende, Gto.",
-  lat: 20.91513,
-  lng: -100.71881,
+  lat: 20.9072,
+  lng: -100.7235,
 };
 
 interface RouteMapProps {
@@ -46,20 +45,28 @@ export function RouteMap({
   driverSpeed,
   orderStatus,
 }: RouteMapProps) {
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const safeDestLat = Number.isFinite(Number(destLat)) ? Number(destLat) : 20.91450;
   const safeDestLng = Number.isFinite(Number(destLng)) ? Number(destLng) : -100.74520;
-  const safeOriginLabel = escapeHtml(originAddress.split(",")[0] || "Local Base");
-  const safeDestLabel = escapeHtml(destAddress.split(",")[0] || "Tu domicilio");
   const isEnRuta = orderStatus === "OUT_FOR_DELIVERY";
   const isEntregado = orderStatus === "DELIVERED";
 
-  // Distancia y tiempo estimado usando @bautistago/geo
+  const activeFromLat =
+    isEnRuta && driverLat != null && Number.isFinite(Number(driverLat))
+      ? Number(driverLat)
+      : originLat;
+  const activeFromLng =
+    isEnRuta && driverLng != null && Number.isFinite(Number(driverLng))
+      ? Number(driverLng)
+      : originLng;
+
+  // Distancia y tiempo estimado usando @bautistago/geo (desde posición actual del repartidor)
   const distanceKm = useMemo(() => {
     return calculateDistanceKm(
-      { latitude: originLat, longitude: originLng },
+      { latitude: activeFromLat, longitude: activeFromLng },
       { latitude: safeDestLat, longitude: safeDestLng }
     );
-  }, [originLat, originLng, safeDestLat, safeDestLng]);
+  }, [activeFromLat, activeFromLng, safeDestLat, safeDestLng]);
 
   const etaMinutes = useMemo(() => {
     if (isEntregado) return 0;
@@ -67,6 +74,23 @@ export function RouteMap({
       orderStatus === "PENDING_KITCHEN" ? 15 : orderStatus === "IN_PREPARATION" ? 10 : 0;
     return estimateDeliveryMinutes(distanceKm, prepRemaining);
   }, [distanceKm, orderStatus, isEntregado]);
+
+  // Enviar actualización de telemetría GPS al iframe sin recargar el mapa
+  useEffect(() => {
+    if (Platform.OS !== "web" || !iframeRef.current?.contentWindow) return;
+    if (driverLat == null || driverLng == null) return;
+    iframeRef.current.contentWindow.postMessage(
+      {
+        type: "UPDATE_TELEMETRY",
+        lat: Number(driverLat),
+        lng: Number(driverLng),
+        speed: driverSpeed,
+        distanceKm,
+        etaMinutes,
+      },
+      "*"
+    );
+  }, [driverLat, driverLng, driverSpeed, distanceKm, etaMinutes]);
 
   // Posición del repartidor si está en camino
   const driverPosition = useMemo(() => {
@@ -283,7 +307,7 @@ export function RouteMap({
       <span style="font-size: 18px;">${isEnRuta ? "🛵" : isEntregado ? "🎉" : "🍲"}</span>
       <div>
         <div class="dest-floating-title">${isEntregado ? "Pedido entregado" : "Reparto en camino"}</div>
-        <div class="dest-floating-sub">${
+        <div class="dest-floating-sub" id="routeSubText">${
           isEnRuta
             ? `${distanceKm.toFixed(1)} km · Aprox. ${etaMinutes} min`
             : isEntregado
@@ -357,18 +381,39 @@ export function RouteMap({
     const isEnRuta = ${isEnRuta ? "true" : "false"};
     const isEntregado = ${isEntregado ? "true" : "false"};
     const routeLayerGroup = L.layerGroup().addTo(map);
+    let streetPointsCache = [originCoords, destCoords];
+    let currentDriverPos = ${
+      isEntregado
+        ? "destCoords"
+        : driverLat != null && driverLng != null && Number.isFinite(Number(driverLat)) && Number.isFinite(Number(driverLng))
+        ? `[${Number(driverLat)}, ${Number(driverLng)}]`
+        : "originCoords"
+    };
+    let driverMarker = null;
+
+    function findClosestIndex(points, pos) {
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < points.length; i++) {
+        const dLat = points[i][0] - pos[0];
+        const dLng = points[i][1] - pos[1];
+        const d = dLat * dLat + dLng * dLng;
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
 
     function renderRoutePoints(points) {
       routeLayerGroup.clearLayers();
-      const activeDriverIndex = isEntregado
-        ? points.length - 1
-        : isEnRuta
-        ? Math.floor(points.length * 0.5)
-        : 0;
+      streetPointsCache = points;
 
       if (isEnRuta || isEntregado) {
-        const firstHalf = points.slice(0, activeDriverIndex + 1);
-        const secondHalf = points.slice(activeDriverIndex);
+        const splitIdx = isEntregado ? points.length - 1 : findClosestIndex(points, currentDriverPos);
+        const firstHalf = points.slice(0, splitIdx + 1);
+        const secondHalf = points.slice(splitIdx);
 
         if (firstHalf.length >= 2) {
           L.polyline(firstHalf, {
@@ -390,11 +435,6 @@ export function RouteMap({
           }).addTo(routeLayerGroup);
         }
 
-        const driverPoint = ${
-          driverLat && driverLng
-            ? `[${driverLat}, ${driverLng}]`
-            : "points[activeDriverIndex]"
-        };
         const driverHtml = \`<div class="driver-scooter-marker">🛵</div>\`;
         const driverIcon = L.divIcon({
           className: '',
@@ -402,7 +442,7 @@ export function RouteMap({
           iconSize: [44, 44],
           iconAnchor: [22, 22]
         });
-        L.marker(driverPoint, { icon: driverIcon, zIndexOffset: 2000 }).addTo(routeLayerGroup);
+        driverMarker = L.marker(currentDriverPos, { icon: driverIcon, zIndexOffset: 2000 }).addTo(routeLayerGroup);
       } else {
         L.polyline(points, {
           color: '#0066CC',
@@ -418,6 +458,25 @@ export function RouteMap({
     // Trazo inicial directo mientras carga la ruta real por calles
     renderRoutePoints([originCoords, destCoords]);
     map.fitBounds([originCoords, destCoords], { padding: [60, 60] });
+
+    // Escuchar actualizaciones de GPS en vivo desde Socket.IO vía postMessage
+    window.addEventListener('message', function(event) {
+      if (event.data && event.data.type === 'UPDATE_TELEMETRY') {
+        const lat = Number(event.data.lat);
+        const lng = Number(event.data.lng);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          currentDriverPos = [lat, lng];
+          if (driverMarker) {
+            driverMarker.setLatLng(currentDriverPos);
+          }
+          renderRoutePoints(streetPointsCache);
+          const subEl = document.getElementById('routeSubText');
+          if (subEl && typeof event.data.distanceKm === 'number' && typeof event.data.etaMinutes === 'number') {
+            subEl.textContent = event.data.distanceKm.toFixed(1) + ' km · Aprox. ' + event.data.etaMinutes + ' min';
+          }
+        }
+      }
+    });
 
     // Obtener ruta real por calles desde OSRM hacia la dirección del cliente
     fetch('https://router.project-osrm.org/route/v1/driving/' + originCoords[1] + ',' + originCoords[0] + ';' + destCoords[1] + ',' + destCoords[0] + '?overview=full&geometries=geojson')
@@ -466,16 +525,10 @@ export function RouteMap({
   }, [
     originLat,
     originLng,
-    safeOriginLabel,
     safeDestLat,
     safeDestLng,
-    safeDestLabel,
-    distanceKm,
-    etaMinutes,
     isEnRuta,
     isEntregado,
-    driverLat,
-    driverLng,
   ]);
 
   return (
@@ -483,6 +536,7 @@ export function RouteMap({
       <View style={styles.mapFrame}>
         {Platform.OS === "web" ? (
           <iframe
+            ref={iframeRef}
             srcDoc={mapHtml}
             style={
               {

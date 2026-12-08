@@ -29,7 +29,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "cy:open": "cypress open",
+    "cy:run": "cypress run"
   },
   "private": true
 }
