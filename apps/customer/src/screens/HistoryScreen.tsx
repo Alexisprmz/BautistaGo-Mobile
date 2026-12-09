@@ -17,10 +17,11 @@ import type { ScreenName } from "../types";
 
 interface HistoryScreenProps {
   onNavigate: (screen: ScreenName) => void;
+  onSelectOrder?: (order: Order) => void;
   onNotificationsPress?: () => void;
 }
 
-export function HistoryScreen({ onNavigate, onNotificationsPress }: HistoryScreenProps) {
+export function HistoryScreen({ onNavigate, onSelectOrder, onNotificationsPress }: HistoryScreenProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -50,6 +51,10 @@ export function HistoryScreen({ onNavigate, onNotificationsPress }: HistoryScree
   }, []);
 
   const handleTrack = (order: Order) => {
+    if ((order.status === "DELIVERED" || order.status === "CANCELLED") && onSelectOrder) {
+      onSelectOrder(order);
+      return;
+    }
     orderStore.setActiveOrder(order);
     onNavigate("tracking");
   };
@@ -120,7 +125,11 @@ export function HistoryScreen({ onNavigate, onNotificationsPress }: HistoryScree
               <View style={styles.orderCardFooter}>
                 <Text style={styles.orderTotal}>{formatMoney(o.total)}</Text>
                 <View style={styles.trackLink}>
-                  <Text style={styles.trackLinkText}>Ver seguimiento</Text>
+                  <Text style={styles.trackLinkText}>
+                    {o.status === "DELIVERED" || o.status === "CANCELLED"
+                      ? "Ver detalle"
+                      : "Ver seguimiento"}
+                  </Text>
                   <Icons.ArrowRight size={14} color={Colors.blue} />
                 </View>
               </View>

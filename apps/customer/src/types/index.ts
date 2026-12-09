@@ -1,6 +1,6 @@
 import type { Order, OrderStatus, Product } from "@bautistago/api-client";
 
-export type ScreenName = "menu" | "product_detail" | "checkout" | "tracking" | "history" | "profile";
+export type ScreenName = "menu" | "product_detail" | "checkout" | "tracking" | "history" | "order_detail" | "profile";
 
 export interface CartCustomization {
   proportion?: "con_cuerito" | "sin_cuerito";

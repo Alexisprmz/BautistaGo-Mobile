@@ -7,6 +7,7 @@ import { ProductDetailModal } from "./src/screens/ProductDetailModal";
 import { CheckoutScreen } from "./src/screens/CheckoutScreen";
 import { TrackingScreen } from "./src/screens/TrackingScreen";
 import { HistoryScreen } from "./src/screens/HistoryScreen";
+import { OrderDetailScreen } from "./src/screens/OrderDetailScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { BottomNav } from "./src/components/BottomNav";
 import { NotificationToast } from "./src/components/NotificationToast";
@@ -14,12 +15,13 @@ import { NotificationsModal } from "./src/components/NotificationsModal";
 import { api, authStorage } from "./src/services/api";
 import { orderStore } from "./src/store/order";
 import type { ScreenName } from "./src/types";
-import type { Product, AuthUser } from "@bautistago/api-client";
+import type { Product, AuthUser, Order } from "@bautistago/api-client";
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(authStorage.getUser());
   const [currentScreen, setCurrentScreen] = useState<ScreenName>("menu");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedHistoryOrder, setSelectedHistoryOrder] = useState<Order | null>(null);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
 
   useEffect(() => {
@@ -76,6 +78,7 @@ export default function App() {
     currentScreen === "menu" ||
     currentScreen === "tracking" ||
     currentScreen === "history" ||
+    currentScreen === "order_detail" ||
     currentScreen === "profile";
 
   return (
@@ -112,6 +115,19 @@ export default function App() {
 
           {currentScreen === "history" && (
             <HistoryScreen
+              onNavigate={(screen) => setCurrentScreen(screen)}
+              onSelectOrder={(order) => {
+                setSelectedHistoryOrder(order);
+                setCurrentScreen("order_detail");
+              }}
+              onNotificationsPress={() => setShowNotificationsModal(true)}
+            />
+          )}
+
+          {currentScreen === "order_detail" && (
+            <OrderDetailScreen
+              order={selectedHistoryOrder}
+              onBack={() => setCurrentScreen("history")}
               onNavigate={(screen) => setCurrentScreen(screen)}
               onNotificationsPress={() => setShowNotificationsModal(true)}
             />
